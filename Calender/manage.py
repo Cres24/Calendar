@@ -3,6 +3,8 @@
 import os
 import sys
 
+sys.path.insert(0, r"C:\my projecys\Calendar\.venv\Lib\site-packages")
+
 
 def main():
     """Run administrative tasks."""
