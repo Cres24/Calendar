@@ -81,7 +81,7 @@ WSGI_APPLICATION = 'mysite.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django_mongodb_backend',
-        'HOST': 'mongodb+srv://<username>:<password>@cluster0.nks7sgj.mongodb.net/?retryWrites=true&w=majority',
+        'HOST': 'mongodb+srv://<Rachit>:<Rachit@123>@cluster0.nks7sgj.mongodb.net/?retryWrites=true&w=majority',
         'NAME': 'calendar_db',
     }
 }
