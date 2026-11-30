@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 from pathlib import Path
+from urllib.parse import quote_plus
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -78,13 +79,23 @@ WSGI_APPLICATION = 'mysite.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
+username = quote_plus("Rachit")
+password = quote_plus("Rachit@123")
+
 DATABASES = {
     'default': {
         'ENGINE': 'django_mongodb_backend',
-        'HOST': 'mongodb+srv://<Rachit>:<Rachit@123>@cluster0.nks7sgj.mongodb.net/?retryWrites=true&w=majority',
+        'HOST': f'mongodb+srv://{username}:{password}@cluster0.nks7sgj.mongodb.net/?retryWrites=true&w=majority',
         'NAME': 'calendar_db',
     }
 }
+# DATABASES = {
+#     'default': {
+#         'ENGINE': 'django_mongodb_backend',
+#         'HOST': 'mongodb+srv://<Rachit>:<Rachit@123>@cluster0.nks7sgj.mongodb.net/?retryWrites=true&w=majority',
+#         'NAME': 'calendar_db',
+#     }
+# }
 
 DEFAULT_AUTO_FIELD = 'django_mongodb_backend.fields.ObjectIdAutoField'
 
