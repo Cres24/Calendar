@@ -80,6 +80,9 @@ WSGI_APPLICATION = 'mysite.wsgi.application'
 username = quote_plus("Rachit")
 password = quote_plus("Rachit@123")
 
+username = quote_plus("your_atlas_username")
+password = quote_plus("your_atlas_password")
+
 DATABASES = {
     'default': {
         'ENGINE': 'django_mongodb_backend',
@@ -88,7 +91,6 @@ DATABASES = {
     }
 }
 DEFAULT_AUTO_FIELD = 'django_mongodb_backend.fields.ObjectIdAutoField'
-
 CORS_ALLOWED_ORIGINS = [
     'http://localhost:4200',  # Default Angular dev server
 ]
