@@ -2,7 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { FullCalendarModule } from '@fullcalendar/angular';
-import { CalendarOptions, DateSelectArg, EventClickArg, EventDropArg } from '@fullcalendar/core';
+import { CalendarOptions, DateSelectArg, EventClickArg, EventDropArg, EventContentArg } from '@fullcalendar/core';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import interactionPlugin from '@fullcalendar/interaction';
@@ -20,7 +20,7 @@ import { EventService, CalendarEvent } from './event.service';
           <div class="brand-icon">📅</div>
           <div>
             <h1>Schedule & Events</h1>
-            <p>Click any date to schedule, drag to reschedule, or click an event to edit</p>
+            <p>Click a date to add, drag to reschedule, click an event to edit, or click × to remove</p>
           </div>
         </div>
         <button class="btn btn-primary" (click)="openNewEventModal()">
@@ -53,6 +53,31 @@ import { EventService, CalendarEvent } from './event.service';
                 required
                 autofocus
               />
+            </div>
+
+            <!-- Color Picker -->
+            <div class="form-group">
+              <label>Event Color</label>
+              <div class="color-picker-row">
+                <button
+                  type="button"
+                  *ngFor="let c of colorPresets"
+                  class="color-swatch"
+                  [style.background-color]="c.hex"
+                  [class.selected]="formEvent.color === c.hex"
+                  [title]="c.name"
+                  (click)="formEvent.color = c.hex"
+                >
+                  <span *ngIf="formEvent.color === c.hex">✓</span>
+                </button>
+                <input
+                  type="color"
+                  [(ngModel)]="formEvent.color"
+                  name="customColor"
+                  class="custom-color-input"
+                  title="Pick custom color"
+                />
+              </div>
             </div>
 
             <div class="form-row">
@@ -95,7 +120,7 @@ import { EventService, CalendarEvent } from './event.service';
                 class="btn btn-danger"
                 (click)="deleteCurrentEvent()"
               >
-                Delete
+                Delete Event
               </button>
               <div class="right-actions">
                 <button type="button" class="btn btn-secondary" (click)="closeModal()">
@@ -211,6 +236,48 @@ import { EventService, CalendarEvent } from './event.service';
       background: #fecaca;
     }
 
+    /* Color Swatches */
+    .color-picker-row {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      flex-wrap: wrap;
+    }
+
+    .color-swatch {
+      width: 30px;
+      height: 30px;
+      border-radius: 9999px;
+      border: 2px solid transparent;
+      color: #ffffff;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .color-swatch:hover {
+      transform: scale(1.1);
+    }
+
+    .color-swatch.selected {
+      border-color: #0f172a;
+      box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px #0f172a;
+    }
+
+    .custom-color-input {
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: transparent;
+      cursor: pointer;
+    }
+
     /* Modal */
     .modal-backdrop {
       position: fixed;
@@ -291,7 +358,7 @@ import { EventService, CalendarEvent } from './event.service';
       color: #475569;
     }
 
-    .form-group input,
+    .form-group input[type="text"],
     .form-group textarea {
       padding: 0.6rem 0.75rem;
       border: 1px solid #cbd5e1;
@@ -302,7 +369,7 @@ import { EventService, CalendarEvent } from './event.service';
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
 
-    .form-group input:focus,
+    .form-group input[type="text"]:focus,
     .form-group textarea:focus {
       outline: none;
       border-color: #4f46e5;
@@ -330,12 +397,22 @@ export class App implements OnInit {
   isEditMode = false;
   selectedEventId: string | null = null;
 
+  colorPresets = [
+    { name: 'Indigo', hex: '#4f46e5' },
+    { name: 'Emerald', hex: '#10b981' },
+    { name: 'Rose', hex: '#e11d48' },
+    { name: 'Amber', hex: '#d97706' },
+    { name: 'Sky', hex: '#0284c7' },
+    { name: 'Violet', hex: '#7c3aed' }
+  ];
+
   formEvent: CalendarEvent = {
     title: '',
     start: '',
     end: '',
     allDay: true,
-    description: ''
+    description: '',
+    color: '#4f46e5'
   };
 
   calendarOptions: CalendarOptions = {
@@ -353,7 +430,8 @@ export class App implements OnInit {
     events: [],
     select: (info: DateSelectArg) => this.handleDateSelect(info),
     eventClick: (info: EventClickArg) => this.handleEventClick(info),
-    eventDrop: (info: EventDropArg) => this.handleEventDrop(info)
+    eventDrop: (info: EventDropArg) => this.handleEventDrop(info),
+    eventContent: (arg: EventContentArg) => this.renderEventContent(arg)
   };
 
   ngOnInit(): void {
@@ -369,6 +447,48 @@ export class App implements OnInit {
     });
   }
 
+  renderEventContent(arg: EventContentArg) {
+    const container = document.createElement('div');
+    container.style.display = 'flex';
+    container.style.alignItems = 'center';
+    container.style.justifyContent = 'space-between';
+    container.style.width = '100%';
+    container.style.gap = '4px';
+    container.style.overflow = 'hidden';
+
+    const titleSpan = document.createElement('span');
+    titleSpan.textContent = arg.timeText ? `${arg.timeText} ${arg.event.title}` : arg.event.title;
+    titleSpan.style.overflow = 'hidden';
+    titleSpan.style.textOverflow = 'ellipsis';
+    titleSpan.style.whiteSpace = 'nowrap';
+
+    const deleteBtn = document.createElement('button');
+    deleteBtn.textContent = '×';
+    deleteBtn.title = 'Remove event';
+    deleteBtn.style.background = 'rgba(0, 0, 0, 0.2)';
+    deleteBtn.style.border = 'none';
+    deleteBtn.style.color = '#ffffff';
+    deleteBtn.style.borderRadius = '4px';
+    deleteBtn.style.padding = '0 5px';
+    deleteBtn.style.fontSize = '13px';
+    deleteBtn.style.lineHeight = '16px';
+    deleteBtn.style.cursor = 'pointer';
+    deleteBtn.style.flexShrink = '0';
+
+    deleteBtn.addEventListener('click', (e: MouseEvent) => {
+      e.stopPropagation();
+      if (confirm(`Remove "${arg.event.title}"?`)) {
+        this.eventService.deleteEvent(arg.event.id).subscribe(() => {
+          this.loadEvents();
+        });
+      }
+    });
+
+    container.appendChild(titleSpan);
+    container.appendChild(deleteBtn);
+    return { domNodes: [container] };
+  }
+
   openNewEventModal(): void {
     const today = new Date().toISOString().split('T')[0];
     this.isEditMode = false;
@@ -378,7 +498,8 @@ export class App implements OnInit {
       start: today,
       end: '',
       allDay: true,
-      description: ''
+      description: '',
+      color: '#4f46e5'
     };
     this.isModalOpen = true;
   }
@@ -392,7 +513,8 @@ export class App implements OnInit {
       start: selectInfo.startStr,
       end: selectInfo.endStr,
       allDay: selectInfo.allDay,
-      description: ''
+      description: '',
+      color: '#4f46e5'
     };
     this.isModalOpen = true;
   }
@@ -406,7 +528,8 @@ export class App implements OnInit {
       start: ev.startStr,
       end: ev.endStr || '',
       allDay: ev.allDay,
-      description: ev.extendedProps['description'] || ''
+      description: ev.extendedProps['description'] || '',
+      color: ev.backgroundColor || ev.extendedProps['color'] || '#4f46e5'
     };
     this.isModalOpen = true;
   }
@@ -419,7 +542,8 @@ export class App implements OnInit {
       start: this.formEvent.start,
       end: this.formEvent.end || undefined,
       allDay: this.formEvent.allDay,
-      description: this.formEvent.description || ''
+      description: this.formEvent.description || '',
+      color: this.formEvent.color || '#4f46e5'
     };
 
     if (this.isEditMode && this.selectedEventId) {
@@ -437,10 +561,12 @@ export class App implements OnInit {
 
   deleteCurrentEvent(): void {
     if (!this.selectedEventId) return;
-    this.eventService.deleteEvent(this.selectedEventId).subscribe(() => {
-      this.closeModal();
-      this.loadEvents();
-    });
+    if (confirm(`Remove "${this.formEvent.title}"?`)) {
+      this.eventService.deleteEvent(this.selectedEventId).subscribe(() => {
+        this.closeModal();
+        this.loadEvents();
+      });
+    }
   }
 
   handleEventDrop(dropInfo: EventDropArg): void {

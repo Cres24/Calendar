@@ -12,7 +12,10 @@ class CalendarEventSerializer(serializers.ModelSerializer):
     allDay = serializers.BooleanField(source='all_day', required=False)
     start = FlexibleDateTimeField()
     end = FlexibleDateTimeField(required=False, allow_null=True)
+    color = serializers.CharField(required=False, default='#4f46e5')
+    backgroundColor = serializers.CharField(source='color', read_only=True)
+    borderColor = serializers.CharField(source='color', read_only=True)
 
     class Meta:
         model = CalendarEvent
-        fields = ['id', 'title', 'start', 'end', 'allDay', 'description']
+        fields = ['id', 'title', 'start', 'end', 'allDay', 'description', 'color', 'backgroundColor', 'borderColor']

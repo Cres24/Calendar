@@ -9,6 +9,9 @@ export interface CalendarEvent {
   end?: string;
   allDay?: boolean;
   description?: string;
+  color?: string;
+  backgroundColor?: string;
+  borderColor?: string;
 }
 
 @Injectable({ providedIn: 'root' })

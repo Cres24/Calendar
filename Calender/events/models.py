@@ -6,6 +6,7 @@ class CalendarEvent(models.Model):
     end = models.DateTimeField(null=True, blank=True)
     all_day = models.BooleanField(default=False)
     description = models.TextField(blank=True, default='')
+    color = models.CharField(max_length=20, default='#4f46e5')
 
     def __str__(self):
         return self.title
