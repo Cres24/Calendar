@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, isDevMode } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
@@ -17,7 +17,9 @@ export interface CalendarEvent {
 @Injectable({ providedIn: 'root' })
 export class EventService {
   private http = inject(HttpClient);
-  private apiUrl = 'http://127.0.0.1:8000/api/events/';
+  private apiUrl = isDevMode()
+    ? 'http://127.0.0.1:8000/api/events/'
+    : '/api/events/';
 
   getEvents(): Observable<CalendarEvent[]> {
     return this.http.get<CalendarEvent[]>(this.apiUrl);
