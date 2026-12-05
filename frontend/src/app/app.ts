@@ -1,5 +1,5 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, inject, PLATFORM_ID } from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { FullCalendarModule } from '@fullcalendar/angular';
 import {
@@ -470,6 +470,7 @@ import { EventService, CalendarEvent } from './event.service';
 })
 export class App implements OnInit {
   private eventService = inject(EventService);
+  private platformId = inject(PLATFORM_ID);
 
   isModalOpen = false;
   isEditMode = false;
@@ -515,7 +516,9 @@ export class App implements OnInit {
   };
 
   ngOnInit(): void {
-    this.loadEvents();
+    if (isPlatformBrowser(this.platformId)) {
+      this.loadEvents();
+    }
   }
 
   loadEvents(): void {
