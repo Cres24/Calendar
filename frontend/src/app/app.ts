@@ -2,7 +2,13 @@ import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { FullCalendarModule } from '@fullcalendar/angular';
-import { CalendarOptions, DateSelectArg, EventClickArg, EventDropArg, EventContentArg } from '@fullcalendar/core';
+import {
+  CalendarOptions,
+  DateSelectArg,
+  EventClickArg,
+  EventDropArg,
+  EventContentArg
+} from '@fullcalendar/core';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import interactionPlugin from '@fullcalendar/interaction';
@@ -18,12 +24,12 @@ import { EventService, CalendarEvent } from './event.service';
       <header class="top-bar">
         <div class="brand">
           <div class="brand-icon">📅</div>
-          <div>
+          <div class="brand-text">
             <h1>Schedule & Events</h1>
-            <p>Click a date to add, drag to reschedule, click an event to edit, or click × to remove</p>
+            <p>Tap a date to add, drag to reschedule, or tap an event to edit</p>
           </div>
         </div>
-        <button class="btn btn-primary" (click)="openNewEventModal()">
+        <button class="btn btn-primary new-event-btn" (click)="openNewEventModal()">
           + New Event
         </button>
       </header>
@@ -33,12 +39,12 @@ import { EventService, CalendarEvent } from './event.service';
         <full-calendar [options]="calendarOptions"></full-calendar>
       </main>
 
-      <!-- Custom Modal for Create / Edit / Delete -->
+      <!-- Custom Responsive Modal for Create / Edit / Delete -->
       <div class="modal-backdrop" *ngIf="isModalOpen" (click)="closeModal()">
         <div class="modal-box" (click)="$event.stopPropagation()">
           <div class="modal-header">
             <h2>{{ isEditMode ? 'Edit Event' : 'Create Event' }}</h2>
-            <button class="close-btn" (click)="closeModal()">✕</button>
+            <button type="button" class="close-btn" (click)="closeModal()" aria-label="Close modal">✕</button>
           </div>
 
           <form (ngSubmit)="saveEvent()" class="modal-form">
@@ -55,7 +61,7 @@ import { EventService, CalendarEvent } from './event.service';
               />
             </div>
 
-            <!-- Color Picker -->
+            <!-- Color Selection -->
             <div class="form-group">
               <label>Event Color</label>
               <div class="color-picker-row">
@@ -120,7 +126,7 @@ import { EventService, CalendarEvent } from './event.service';
                 class="btn btn-danger"
                 (click)="deleteCurrentEvent()"
               >
-                Delete Event
+                Delete
               </button>
               <div class="right-actions">
                 <button type="button" class="btn btn-secondary" (click)="closeModal()">
@@ -138,16 +144,17 @@ import { EventService, CalendarEvent } from './event.service';
   `,
   styles: [`
     .app-shell {
+      width: 100%;
       max-width: 1140px;
       margin: 0 auto;
-      padding: 2rem 1.5rem 3rem;
+      padding: clamp(1rem, 3vw, 2rem) clamp(0.75rem, 2.5vw, 1.5rem) 3rem;
     }
 
     .top-bar {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 1.5rem;
+      margin-bottom: 1.25rem;
       flex-wrap: wrap;
       gap: 1rem;
     }
@@ -155,31 +162,33 @@ import { EventService, CalendarEvent } from './event.service';
     .brand {
       display: flex;
       align-items: center;
-      gap: 0.9rem;
+      gap: 0.85rem;
+      min-width: 0;
     }
 
     .brand-icon {
-      width: 46px;
-      height: 46px;
+      width: 44px;
+      height: 44px;
+      flex-shrink: 0;
       background: linear-gradient(135deg, #4f46e5, #6366f1);
       color: white;
       border-radius: 12px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 1.4rem;
+      font-size: 1.35rem;
       box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25);
     }
 
-    .brand h1 {
-      font-size: 1.5rem;
+    .brand-text h1 {
+      font-size: clamp(1.2rem, 2.5vw, 1.5rem);
       font-weight: 700;
       color: #0f172a;
       letter-spacing: -0.02em;
     }
 
-    .brand p {
-      font-size: 0.85rem;
+    .brand-text p {
+      font-size: 0.84rem;
       color: #64748b;
       margin-top: 2px;
     }
@@ -187,20 +196,22 @@ import { EventService, CalendarEvent } from './event.service';
     .calendar-card {
       background: #ffffff;
       border-radius: 16px;
-      padding: 1.5rem;
+      padding: clamp(0.75rem, 2.5vw, 1.5rem);
       box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
       border: 1px solid #e2e8f0;
+      overflow-x: auto;
     }
 
     /* Buttons */
     .btn {
-      padding: 0.55rem 1.1rem;
+      padding: 0.6rem 1.1rem;
       border-radius: 9px;
       font-weight: 600;
       font-size: 0.875rem;
       cursor: pointer;
       border: none;
       transition: all 0.15s ease;
+      white-space: nowrap;
     }
 
     .btn:disabled {
@@ -245,8 +256,8 @@ import { EventService, CalendarEvent } from './event.service';
     }
 
     .color-swatch {
-      width: 30px;
-      height: 30px;
+      width: 32px;
+      height: 32px;
       border-radius: 9999px;
       border: 2px solid transparent;
       color: #ffffff;
@@ -269,8 +280,8 @@ import { EventService, CalendarEvent } from './event.service';
     }
 
     .custom-color-input {
-      width: 32px;
-      height: 32px;
+      width: 34px;
+      height: 34px;
       padding: 0;
       border: 1px solid #cbd5e1;
       border-radius: 8px;
@@ -289,6 +300,7 @@ import { EventService, CalendarEvent } from './event.service';
       justify-content: center;
       z-index: 1000;
       padding: 1rem;
+      overflow-y: auto;
     }
 
     .modal-box {
@@ -296,6 +308,8 @@ import { EventService, CalendarEvent } from './event.service';
       border-radius: 16px;
       width: 100%;
       max-width: 460px;
+      max-height: 92vh;
+      overflow-y: auto;
       padding: 1.5rem;
       box-shadow: 0 20px 35px rgba(15, 23, 42, 0.2);
       animation: popIn 0.16s ease-out;
@@ -322,10 +336,10 @@ import { EventService, CalendarEvent } from './event.service';
     .close-btn {
       background: none;
       border: none;
-      font-size: 1.1rem;
+      font-size: 1.15rem;
       color: #64748b;
       cursor: pointer;
-      padding: 4px 8px;
+      padding: 6px 10px;
       border-radius: 6px;
     }
 
@@ -360,11 +374,12 @@ import { EventService, CalendarEvent } from './event.service';
 
     .form-group input[type="text"],
     .form-group textarea {
-      padding: 0.6rem 0.75rem;
+      width: 100%;
+      padding: 0.65rem 0.75rem;
       border: 1px solid #cbd5e1;
       border-radius: 8px;
       font-family: inherit;
-      font-size: 0.9rem;
+      font-size: 0.95rem;
       color: #0f172a;
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
@@ -380,13 +395,76 @@ import { EventService, CalendarEvent } from './event.service';
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 0.6rem;
       margin-top: 0.5rem;
+      flex-wrap: wrap;
     }
 
     .right-actions {
       display: flex;
       gap: 0.6rem;
       margin-left: auto;
+    }
+
+    /* Mobile Breakpoints */
+    @media (max-width: 640px) {
+      .top-bar {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .new-event-btn {
+        width: 100%;
+        padding: 0.75rem 1rem;
+        font-size: 0.95rem;
+      }
+
+      .brand-text p {
+        font-size: 0.78rem;
+      }
+
+      .calendar-card {
+        border-radius: 12px;
+      }
+
+      .form-row {
+        grid-template-columns: 1fr;
+      }
+
+      /* Prevent iOS/Android input zoom */
+      .form-group input[type="text"],
+      .form-group textarea {
+        font-size: 16px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .modal-backdrop {
+        align-items: flex-end;
+        padding: 0;
+      }
+
+      .modal-box {
+        border-radius: 18px 18px 0 0;
+        padding: 1.25rem 1rem 1.5rem;
+        max-height: 88vh;
+      }
+
+      .modal-actions {
+        flex-direction: column-reverse;
+        align-items: stretch;
+      }
+
+      .right-actions {
+        margin-left: 0;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .modal-actions .btn {
+        width: 100%;
+        padding: 0.7rem;
+      }
     }
   `]
 })
@@ -426,6 +504,8 @@ export class App implements OnInit {
     height: 'auto',
     editable: true,
     selectable: true,
+    selectLongPressDelay: 250,
+    eventLongPressDelay: 250,
     dayMaxEvents: true,
     events: [],
     select: (info: DateSelectArg) => this.handleDateSelect(info),
@@ -465,7 +545,7 @@ export class App implements OnInit {
     const deleteBtn = document.createElement('button');
     deleteBtn.textContent = '×';
     deleteBtn.title = 'Remove event';
-    deleteBtn.style.background = 'rgba(0, 0, 0, 0.2)';
+    deleteBtn.style.background = 'rgba(0, 0, 0, 0.22)';
     deleteBtn.style.border = 'none';
     deleteBtn.style.color = '#ffffff';
     deleteBtn.style.borderRadius = '4px';
