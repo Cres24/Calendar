@@ -183,22 +183,22 @@ import { EventService, CalendarEvent } from './event.service';
     .brand-text h1 {
       font-size: clamp(1.2rem, 2.5vw, 1.5rem);
       font-weight: 700;
-      color: #0f172a;
+      color: #f8fafc;
       letter-spacing: -0.02em;
     }
 
     .brand-text p {
       font-size: 0.84rem;
-      color: #64748b;
+      color: #cbd5e1;
       margin-top: 2px;
     }
 
     .calendar-card {
-      background: #ffffff;
+      background: #334155;
       border-radius: 16px;
       padding: clamp(0.75rem, 2.5vw, 1.5rem);
-      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
-      border: 1px solid #e2e8f0;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.25);
+      border: 1px solid #475569;
       overflow-x: auto;
     }
 
@@ -209,7 +209,7 @@ import { EventService, CalendarEvent } from './event.service';
       font-weight: 600;
       font-size: 0.875rem;
       cursor: pointer;
-      border: none;
+      border: 1px solid transparent;
       transition: all 0.15s ease;
       white-space: nowrap;
     }
@@ -220,17 +220,20 @@ import { EventService, CalendarEvent } from './event.service';
     }
 
     .btn-primary {
-      background: #4f46e5;
-      color: #ffffff;
-      box-shadow: 0 2px 6px rgba(79, 70, 229, 0.3);
+      background: linear-gradient(135deg, #facc15, #d4af37);
+      border-color: #b45309;
+      color: #0f172a;
+      box-shadow: 0 2px 6px rgba(180, 83, 9, 0.3);
     }
 
     .btn-primary:hover:not(:disabled) {
-      background: #4338ca;
+      background: linear-gradient(135deg, #fde047, #eab308);
+      border-color: #92400e;
     }
 
     .btn-secondary {
       background: #f1f5f9;
+      border-color: #cbd5e1;
       color: #334155;
     }
 
@@ -431,7 +434,6 @@ import { EventService, CalendarEvent } from './event.service';
         grid-template-columns: 1fr;
       }
 
-      /* Prevent iOS/Android input zoom */
       .form-group input[type="text"],
       .form-group textarea {
         font-size: 16px;

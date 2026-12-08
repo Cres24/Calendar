@@ -1,30 +1,30 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
 :root {
-  --bg-page: #f4f6fb;
-  --bg-card: #ffffff;
-  --text-primary: #1e293b;
-  --text-secondary: #64748b;
+  --bg-page: #334155;
+  --bg-card: #334155;
+  --text-primary: #f8fafc;
+  --text-secondary: #1e293b;
   --accent: #4f46e5;
   --accent-hover: #4338ca;
-  --accent-soft: #eef2ff;
-  --border-color: #e2e8f0;
+  --accent-soft: #e0e7ff;
+  --border-color: #94a3b8;
   --danger: #ef4444;
   --danger-hover: #dc2626;
 
-  /* FullCalendar CSS Variables */
-  --fc-border-color: #e2e8f0;
-  --fc-button-bg-color: #ffffff;
-  --fc-button-border-color: #cbd5e1;
-  --fc-button-text-color: #334155;
-  --fc-button-hover-bg-color: #f8fafc;
-  --fc-button-hover-border-color: #94a3b8;
-  --fc-button-active-bg-color: #4f46e5;
-  --fc-button-active-border-color: #4f46e5;
-  --fc-today-bg-color: #eef2ff;
+  /* FullCalendar Silver Grid & Gold Button Variables */
+  --fc-border-color: #94a3b8;
+  --fc-button-bg-color: #eab308;
+  --fc-button-border-color: #ca8a04;
+  --fc-button-text-color: #0f172a;
+  --fc-button-hover-bg-color: #facc15;
+  --fc-button-hover-border-color: #a16207;
+  --fc-button-active-bg-color: #ca8a04;
+  --fc-button-active-border-color: #854d0e;
+  --fc-today-bg-color: #e0e7ff;
   --fc-event-bg-color: #4f46e5;
   --fc-event-border-color: #4f46e5;
-  --fc-page-bg-color: #ffffff;
+  --fc-page-bg-color: #e2e8f0;
 }
 
 * {
@@ -54,34 +54,73 @@ body {
 }
 
 .fc .fc-button {
-  font-weight: 500;
+  background: linear-gradient(135deg, #facc15, #d4af37);
+  border-color: #b45309;
+  color: #0f172a;
+  font-weight: 600;
   font-size: 0.85rem;
   padding: 0.45rem 0.85rem;
   border-radius: 8px;
   text-transform: capitalize;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.3);
   transition: all 0.15s ease;
+}
+
+.fc .fc-button:hover {
+  background: linear-gradient(135deg, #fde047, #eab308);
+  border-color: #92400e;
+  color: #0f172a;
 }
 
 .fc .fc-button-primary:not(:disabled).fc-button-active,
 .fc .fc-button-primary:not(:disabled):active {
+  background: linear-gradient(135deg, #ca8a04, #a16207);
+  border-color: #78350f;
   color: #ffffff;
 }
 
+/* Metallic Silver Calendar Grid Segment */
+.fc .fc-view-harness {
+  background: linear-gradient(145deg, #f1f5f9, #cbd5e1);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.fc .fc-scrollgrid {
+  background-color: transparent;
+}
+
 .fc .fc-col-header-cell {
-  background-color: #f8fafc;
+  background: linear-gradient(180deg, #e2e8f0, #cbd5e1);
   padding: 0.65rem 0;
-  font-weight: 600;
+  font-weight: 700;
   font-size: 0.8rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--text-secondary);
+  color: #1e293b;
+}
+
+.fc .fc-daygrid-day {
+  background-color: rgba(241, 245, 249, 0.55);
+}
+
+.fc .fc-day-other {
+  background-color: rgba(203, 213, 225, 0.6);
 }
 
 .fc .fc-daygrid-day-number {
-  font-weight: 500;
-  color: var(--text-secondary);
+  font-weight: 600;
+  color: #1e293b;
   padding: 8px;
+}
+
+.fc .fc-day-other .fc-daygrid-day-number {
+  color: #64748b;
+}
+
+.fc .fc-day-today {
+  background-color: rgba(224, 231, 255, 0.85) !important;
 }
 
 .fc .fc-day-today .fc-daygrid-day-number {
@@ -102,7 +141,7 @@ body {
   font-weight: 500 !important;
   font-size: 0.82rem !important;
   border: none !important;
-  box-shadow: 0 1px 2px rgba(79, 70, 229, 0.25);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
   cursor: pointer;
   transition: transform 0.1s ease, filter 0.15s ease;
 }
