@@ -214,3 +214,21 @@ body {
     margin-left: 1px;
   }
 }
+/* Silver Styling for Week & Day TimeGrid Views */
+.fc .fc-timegrid-slot,
+.fc .fc-timegrid-axis {
+  background-color: rgba(241, 245, 249, 0.55);
+  color: #1e293b;
+}
+
+.fc .fc-timegrid-slot-label-cushion,
+.fc .fc-timegrid-axis-cushion {
+  color: #1e293b;
+  font-weight: 600;
+  font-size: 0.78rem;
+}
+
+.fc .fc-timegrid-now-indicator-line {
+  border-color: #eab308;
+  border-width: 2px;
+}
