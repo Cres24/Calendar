@@ -26,12 +26,17 @@ import { EventService, CalendarEvent } from './event.service';
           <div class="brand-icon">📅</div>
           <div class="brand-text">
             <h1>Schedule & Events</h1>
-            <p>Tap a date to add, drag to reschedule, or tap an event to edit</p>
+            <p>Add single-day, timed, or full-week events across Month, Week, and Day views</p>
           </div>
         </div>
-        <button class="btn btn-primary new-event-btn" (click)="openNewEventModal()">
-          + New Event
-        </button>
+        <div class="header-actions">
+          <button class="btn btn-primary" (click)="openNewEventModal('day')">
+            + Day Event
+          </button>
+          <button class="btn btn-primary" (click)="openNewEventModal('week')">
+            + Week Event
+          </button>
+        </div>
       </header>
 
       <!-- Main Calendar Card -->
@@ -55,10 +60,46 @@ import { EventService, CalendarEvent } from './event.service';
                 type="text"
                 [(ngModel)]="formEvent.title"
                 name="title"
-                placeholder="e.g., Team Sprint Review"
+                placeholder="e.g., Sprint Week or Daily Standup"
                 required
                 autofocus
               />
+            </div>
+
+            <!-- Duration Type: Single Day vs Full Week -->
+            <div class="form-group">
+              <label>Event Span</label>
+              <div class="span-toggle-row">
+                <button
+                  type="button"
+                  class="span-btn"
+                  [class.active]="eventSpan === 'day'"
+                  (click)="setEventSpan('day')"
+                >
+                  Single Day
+                </button>
+                <button
+                  type="button"
+                  class="span-btn"
+                  [class.active]="eventSpan === 'week'"
+                  (click)="setEventSpan('week')"
+                >
+                  Full Week (7 Days)
+                </button>
+              </div>
+            </div>
+
+            <!-- All-Day Toggle (for Single Day events) -->
+            <div class="checkbox-row" *ngIf="eventSpan === 'day'">
+              <label class="checkbox-label">
+                <input
+                  type="checkbox"
+                  [(ngModel)]="formEvent.allDay"
+                  name="allDay"
+                  (change)="onAllDayToggle()"
+                />
+                <span>All-day event</span>
+              </label>
             </div>
 
             <!-- Color Selection -->
@@ -91,17 +132,18 @@ import { EventService, CalendarEvent } from './event.service';
                 <label for="start">Start</label>
                 <input
                   id="start"
-                  type="text"
+                  [type]="formEvent.allDay ? 'date' : 'datetime-local'"
                   [(ngModel)]="formEvent.start"
+                  (ngModelChange)="onStartDateChange()"
                   name="start"
                   required
                 />
               </div>
               <div class="form-group">
-                <label for="end">End (Optional)</label>
+                <label for="end">{{ eventSpan === 'week' ? 'End (Auto +7 Days)' : 'End (Optional)' }}</label>
                 <input
                   id="end"
-                  type="text"
+                  [type]="formEvent.allDay ? 'date' : 'datetime-local'"
                   [(ngModel)]="formEvent.end"
                   name="end"
                 />
@@ -193,6 +235,12 @@ import { EventService, CalendarEvent } from './event.service';
       margin-top: 2px;
     }
 
+    .header-actions {
+      display: flex;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+    }
+
     .calendar-card {
       background: #334155;
       border-radius: 16px;
@@ -250,6 +298,54 @@ import { EventService, CalendarEvent } from './event.service';
       background: #fecaca;
     }
 
+    /* Span Selector & Checkbox */
+    .span-toggle-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+    }
+
+    .span-btn {
+      padding: 0.55rem 0.75rem;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      font-weight: 600;
+      font-size: 0.84rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .span-btn.active {
+      background: linear-gradient(135deg, #facc15, #d4af37);
+      border-color: #b45309;
+      color: #0f172a;
+      box-shadow: 0 1px 4px rgba(180, 83, 9, 0.25);
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #334155;
+      cursor: pointer;
+    }
+
+    .checkbox-label input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: #d4af37;
+      cursor: pointer;
+    }
+
     /* Color Swatches */
     .color-picker-row {
       display: flex;
@@ -296,7 +392,7 @@ import { EventService, CalendarEvent } from './event.service';
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.45);
+      background: rgba(15, 23, 42, 0.55);
       backdrop-filter: blur(4px);
       display: flex;
       align-items: center;
@@ -314,7 +410,7 @@ import { EventService, CalendarEvent } from './event.service';
       max-height: 92vh;
       overflow-y: auto;
       padding: 1.5rem;
-      box-shadow: 0 20px 35px rgba(15, 23, 42, 0.2);
+      box-shadow: 0 20px 35px rgba(15, 23, 42, 0.25);
       animation: popIn 0.16s ease-out;
     }
 
@@ -376,18 +472,20 @@ import { EventService, CalendarEvent } from './event.service';
     }
 
     .form-group input[type="text"],
+    .form-group input[type="date"],
+    .form-group input[type="datetime-local"],
     .form-group textarea {
       width: 100%;
       padding: 0.65rem 0.75rem;
       border: 1px solid #cbd5e1;
       border-radius: 8px;
       font-family: inherit;
-      font-size: 0.95rem;
+      font-size: 0.92rem;
       color: #0f172a;
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
 
-    .form-group input[type="text"]:focus,
+    .form-group input:focus,
     .form-group textarea:focus {
       outline: none;
       border-color: #4f46e5;
@@ -416,10 +514,15 @@ import { EventService, CalendarEvent } from './event.service';
         align-items: stretch;
       }
 
-      .new-event-btn {
+      .header-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .header-actions .btn {
         width: 100%;
-        padding: 0.75rem 1rem;
-        font-size: 0.95rem;
+        padding: 0.75rem 0.75rem;
+        font-size: 0.9rem;
       }
 
       .brand-text p {
@@ -434,7 +537,7 @@ import { EventService, CalendarEvent } from './event.service';
         grid-template-columns: 1fr;
       }
 
-      .form-group input[type="text"],
+      .form-group input,
       .form-group textarea {
         font-size: 16px;
       }
@@ -477,6 +580,7 @@ export class App implements OnInit {
   isModalOpen = false;
   isEditMode = false;
   selectedEventId: string | null = null;
+  eventSpan: 'day' | 'week' = 'day';
 
   colorPresets = [
     { name: 'Indigo', hex: '#4f46e5' },
@@ -532,6 +636,50 @@ export class App implements OnInit {
     });
   }
 
+  private addDays(dateStr: string, days: number): string {
+    const baseDate = dateStr.split('T')[0];
+    const [y, m, d] = baseDate.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d + days));
+    return dt.toISOString().split('T')[0];
+  }
+
+  private formatForInput(isoStr: string, allDay: boolean): string {
+    if (!isoStr) return '';
+    if (allDay) return isoStr.split('T')[0];
+    return isoStr.length >= 16 ? isoStr.slice(0, 16) : `${isoStr.split('T')[0]}T09:00`;
+  }
+
+  setEventSpan(span: 'day' | 'week'): void {
+    this.eventSpan = span;
+    if (span === 'week') {
+      this.formEvent.allDay = true;
+      const startDate = (this.formEvent.start || new Date().toISOString().split('T')[0]).split('T')[0];
+      this.formEvent.start = startDate;
+      this.formEvent.end = this.addDays(startDate, 7);
+    } else {
+      const startDate = (this.formEvent.start || new Date().toISOString().split('T')[0]).split('T')[0];
+      this.formEvent.start = this.formEvent.allDay ? startDate : `${startDate}T09:00`;
+      this.formEvent.end = this.formEvent.allDay ? '' : `${startDate}T10:00`;
+    }
+  }
+
+  onAllDayToggle(): void {
+    const baseDate = (this.formEvent.start || new Date().toISOString().split('T')[0]).split('T')[0];
+    if (this.formEvent.allDay) {
+      this.formEvent.start = baseDate;
+      this.formEvent.end = this.eventSpan === 'week' ? this.addDays(baseDate, 7) : '';
+    } else {
+      this.formEvent.start = `${baseDate}T09:00`;
+      this.formEvent.end = `${baseDate}T10:00`;
+    }
+  }
+
+  onStartDateChange(): void {
+    if (this.eventSpan === 'week' && this.formEvent.start) {
+      this.formEvent.end = this.addDays(this.formEvent.start, 7);
+    }
+  }
+
   renderEventContent(arg: EventContentArg) {
     const container = document.createElement('div');
     container.style.display = 'flex';
@@ -574,14 +722,15 @@ export class App implements OnInit {
     return { domNodes: [container] };
   }
 
-  openNewEventModal(): void {
+  openNewEventModal(span: 'day' | 'week' = 'day'): void {
     const today = new Date().toISOString().split('T')[0];
     this.isEditMode = false;
     this.selectedEventId = null;
+    this.eventSpan = span;
     this.formEvent = {
       title: '',
       start: today,
-      end: '',
+      end: span === 'week' ? this.addDays(today, 7) : '',
       allDay: true,
       description: '',
       color: '#4f46e5'
@@ -593,10 +742,20 @@ export class App implements OnInit {
     selectInfo.view.calendar.unselect();
     this.isEditMode = false;
     this.selectedEventId = null;
+
+    const startDay = selectInfo.startStr.split('T')[0];
+    const endDay = selectInfo.endStr.split('T')[0];
+    const diffDays = Math.round(
+      (new Date(endDay).getTime() - new Date(startDay).getTime()) / (1000 * 60 * 60 * 24)
+    );
+
+    this.eventSpan = diffDays >= 7 ? 'week' : 'day';
     this.formEvent = {
       title: '',
-      start: selectInfo.startStr,
-      end: selectInfo.endStr,
+      start: this.formatForInput(selectInfo.startStr, selectInfo.allDay),
+      end: selectInfo.allDay
+        ? (diffDays > 1 ? endDay : '')
+        : this.formatForInput(selectInfo.endStr, false),
       allDay: selectInfo.allDay,
       description: '',
       color: '#4f46e5'
@@ -608,10 +767,18 @@ export class App implements OnInit {
     const ev = clickInfo.event;
     this.isEditMode = true;
     this.selectedEventId = ev.id;
+
+    const startDay = ev.startStr.split('T')[0];
+    const endDay = ev.endStr ? ev.endStr.split('T')[0] : '';
+    const diffDays = endDay
+      ? Math.round((new Date(endDay).getTime() - new Date(startDay).getTime()) / (1000 * 60 * 60 * 24))
+      : 1;
+
+    this.eventSpan = diffDays >= 7 ? 'week' : 'day';
     this.formEvent = {
       title: ev.title,
-      start: ev.startStr,
-      end: ev.endStr || '',
+      start: this.formatForInput(ev.startStr, ev.allDay),
+      end: ev.endStr ? this.formatForInput(ev.endStr, ev.allDay) : '',
       allDay: ev.allDay,
       description: ev.extendedProps['description'] || '',
       color: ev.backgroundColor || ev.extendedProps['color'] || '#4f46e5'
@@ -655,10 +822,11 @@ export class App implements OnInit {
   }
 
   handleEventDrop(dropInfo: EventDropArg): void {
-    const { id, startStr, endStr } = dropInfo.event;
+    const { id, startStr, endStr, allDay } = dropInfo.event;
     this.eventService.updateEvent(id, {
       start: startStr,
-      end: endStr || undefined
+      end: endStr || undefined,
+      allDay
     }).subscribe({
       error: () => dropInfo.revert()
     });
