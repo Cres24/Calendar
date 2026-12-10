@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, PLATFORM_ID } from '@angular/core';
+import { Component, OnInit, inject, PLATFORM_ID, ChangeDetectorRef } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { FullCalendarModule } from '@fullcalendar/angular';
@@ -29,7 +29,7 @@ type ScheduleMode = 'day' | 'week' | 'month';
           <div class="brand-icon">📅</div>
           <div class="brand-text">
             <h1>Schedule & Events</h1>
-            <p>Create Day, Week, or Month events — click any date/hour slot or add an event</p>
+            <p>Click any event to view details, or select a date/hour slot to create one</p>
           </div>
         </div>
         <button class="btn btn-primary new-event-btn" (click)="openNewEventModal()">
@@ -42,216 +42,40 @@ type ScheduleMode = 'day' | 'week' | 'month';
         <full-calendar [options]="calendarOptions"></full-calendar>
       </main>
 
-      <!-- Custom Responsive Modal for Day / Week / Month Events -->
+      <!-- Custom Responsive Modal for Event Details / Create / Edit -->
       <div class="modal-backdrop" *ngIf="isModalOpen" (click)="closeModal()">
         <div class="modal-box" (click)="$event.stopPropagation()">
-          <div class="modal-header">
-            <h2>{{ isEditMode ? 'Edit Event' : 'Add Event' }}</h2>
-            <button type="button" class="close-btn" (click)="closeModal()" aria-label="Close modal">✕</button>
-          </div>
-
-          <form (ngSubmit)="saveEvent()" class="modal-form">
-            <!-- View Format Selector: Day / Week / Month -->
-            <div class="form-group">
-              <label>Schedule Format</label>
-              <div class="mode-toggle-row">
-                <button
-                  type="button"
-                  class="mode-btn"
-                  [class.active]="scheduleMode === 'day'"
-                  (click)="setScheduleMode('day')"
-                >
-                  Day
-                </button>
-                <button
-                  type="button"
-                  class="mode-btn"
-                  [class.active]="scheduleMode === 'week'"
-                  (click)="setScheduleMode('week')"
-                >
-                  Week
-                </button>
-                <button
-                  type="button"
-                  class="mode-btn"
-                  [class.active]="scheduleMode === 'month'"
-                  (click)="setScheduleMode('month')"
-                >
-                  Month
-                </button>
+          <!-- VIEW DETAILS MODE -->
+          <ng-container *ngIf="isViewMode; else formTemplate">
+            <div class="modal-header">
+              <div class="detail-title-wrap">
+                <span class="detail-color-dot" [style.background-color]="formEvent.color"></span>
+                <h2>{{ formEvent.title }}</h2>
               </div>
+              <button type="button" class="close-btn" (click)="closeModal()" aria-label="Close modal">✕</button>
             </div>
 
-            <div class="form-group">
-              <label for="title">Event Title</label>
-              <input
-                id="title"
-                type="text"
-                [(ngModel)]="formEvent.title"
-                name="title"
-                [placeholder]="titlePlaceholder"
-                required
-                autofocus
-              />
-            </div>
+            <div class="event-details-body">
+              <div class="detail-badge-row">
+                <span class="detail-badge">{{ scheduleModeLabel }}</span>
+                <span class="detail-badge secondary" *ngIf="isAllDay">All Day</span>
+              </div>
 
-            <!-- Color Selection -->
-            <div class="form-group">
-              <label>Event Color</label>
-              <div class="color-picker-row">
-                <button
-                  type="button"
-                  *ngFor="let c of colorPresets"
-                  class="color-swatch"
-                  [style.background-color]="c.hex"
-                  [class.selected]="formEvent.color === c.hex"
-                  [title]="c.name"
-                  (click)="formEvent.color = c.hex"
-                >
-                  <span *ngIf="formEvent.color === c.hex">✓</span>
-                </button>
-                <input
-                  type="color"
-                  [(ngModel)]="formEvent.color"
-                  name="customColor"
-                  class="custom-color-input"
-                  title="Pick custom color"
-                />
+              <div class="detail-item">
+                <span class="detail-label">When</span>
+                <p class="detail-value">{{ formattedEventWhen }}</p>
               </div>
-            </div>
 
-            <!-- DAY FORMAT: Date + Start Time & End Time -->
-            <ng-container *ngIf="scheduleMode === 'day'">
-              <div class="form-group">
-                <label for="dayDate">Day Date</label>
-                <input
-                  id="dayDate"
-                  type="date"
-                  [(ngModel)]="startDate"
-                  name="dayDate"
-                  required
-                />
+              <div class="detail-item">
+                <span class="detail-label">Notes / Description</span>
+                <p class="detail-value description-text" [class.empty-notes]="!formEvent.description?.trim()">
+                  {{ formEvent.description?.trim() ? formEvent.description : 'No notes added for this event.' }}
+                </p>
               </div>
-              <div class="form-row">
-                <div class="form-group">
-                  <label for="startTime">Start Time</label>
-                  <input
-                    id="startTime"
-                    type="time"
-                    [(ngModel)]="startTime"
-                    name="startTime"
-                    required
-                  />
-                </div>
-                <div class="form-group">
-                  <label for="endTime">End Time</label>
-                  <input
-                    id="endTime"
-                    type="time"
-                    [(ngModel)]="endTime"
-                    name="endTime"
-                    required
-                  />
-                </div>
-              </div>
-            </ng-container>
-
-            <!-- WEEK FORMAT: Start/End Date + Optional Start/End Time -->
-            <ng-container *ngIf="scheduleMode === 'week'">
-              <div class="checkbox-row">
-                <label class="checkbox-label">
-                  <input
-                    type="checkbox"
-                    [(ngModel)]="isAllDay"
-                    name="weekAllDay"
-                  />
-                  <span>All-day week event (no specific hours)</span>
-                </label>
-              </div>
-              <div class="form-row">
-                <div class="form-group">
-                  <label for="weekStart">Week Start Date</label>
-                  <input
-                    id="weekStart"
-                    type="date"
-                    [(ngModel)]="startDate"
-                    (ngModelChange)="onWeekStartChange()"
-                    name="weekStart"
-                    required
-                  />
-                </div>
-                <div class="form-group">
-                  <label for="weekEnd">Week End Date (+7 Days)</label>
-                  <input
-                    id="weekEnd"
-                    type="date"
-                    [(ngModel)]="endDate"
-                    name="weekEnd"
-                    required
-                  />
-                </div>
-              </div>
-              <div class="form-row" *ngIf="!isAllDay">
-                <div class="form-group">
-                  <label for="weekStartTime">Start Time</label>
-                  <input
-                    id="weekStartTime"
-                    type="time"
-                    [(ngModel)]="startTime"
-                    name="weekStartTime"
-                    required
-                  />
-                </div>
-                <div class="form-group">
-                  <label for="weekEndTime">End Time</label>
-                  <input
-                    id="weekEndTime"
-                    type="time"
-                    [(ngModel)]="endTime"
-                    name="weekEndTime"
-                    required
-                  />
-                </div>
-              </div>
-            </ng-container>
-
-            <!-- MONTH FORMAT: Single Date or Multi-Day Date Range -->
-            <div class="form-row" *ngIf="scheduleMode === 'month'">
-              <div class="form-group">
-                <label for="monthStart">Date</label>
-                <input
-                  id="monthStart"
-                  type="date"
-                  [(ngModel)]="startDate"
-                  name="monthStart"
-                  required
-                />
-              </div>
-              <div class="form-group">
-                <label for="monthEnd">End Date (Optional)</label>
-                <input
-                  id="monthEnd"
-                  type="date"
-                  [(ngModel)]="endDate"
-                  name="monthEnd"
-                />
-              </div>
-            </div>
-
-            <div class="form-group">
-              <label for="description">Notes / Description</label>
-              <textarea
-                id="description"
-                rows="3"
-                [(ngModel)]="formEvent.description"
-                name="description"
-                placeholder="Add agenda, meeting link, or notes..."
-              ></textarea>
             </div>
 
             <div class="modal-actions">
               <button
-                *ngIf="isEditMode"
                 type="button"
                 class="btn btn-danger"
                 (click)="deleteCurrentEvent()"
@@ -260,14 +84,245 @@ type ScheduleMode = 'day' | 'week' | 'month';
               </button>
               <div class="right-actions">
                 <button type="button" class="btn btn-secondary" (click)="closeModal()">
-                  Cancel
+                  Close
                 </button>
-                <button type="submit" class="btn btn-primary" [disabled]="!formEvent.title.trim()">
-                  {{ isEditMode ? 'Save Changes' : 'Add Event' }}
+                <button type="button" class="btn btn-primary" (click)="switchToEditMode()">
+                  Edit
                 </button>
               </div>
             </div>
-          </form>
+          </ng-container>
+
+          <!-- CREATE / EDIT FORM MODE -->
+          <ng-template #formTemplate>
+            <div class="modal-header">
+              <h2>{{ isEditMode ? 'Edit Event' : 'Add Event' }}</h2>
+              <button type="button" class="close-btn" (click)="closeModal()" aria-label="Close modal">✕</button>
+            </div>
+
+            <form (ngSubmit)="saveEvent()" class="modal-form">
+              <!-- View Format Selector: Day / Week / Month -->
+              <div class="form-group">
+                <label>Schedule Format</label>
+                <div class="mode-toggle-row">
+                  <button
+                    type="button"
+                    class="mode-btn"
+                    [class.active]="scheduleMode === 'day'"
+                    (click)="setScheduleMode('day')"
+                  >
+                    Day
+                  </button>
+                  <button
+                    type="button"
+                    class="mode-btn"
+                    [class.active]="scheduleMode === 'week'"
+                    (click)="setScheduleMode('week')"
+                  >
+                    Week
+                  </button>
+                  <button
+                    type="button"
+                    class="mode-btn"
+                    [class.active]="scheduleMode === 'month'"
+                    (click)="setScheduleMode('month')"
+                  >
+                    Month
+                  </button>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="title">Event Title</label>
+                <input
+                  id="title"
+                  type="text"
+                  [(ngModel)]="formEvent.title"
+                  name="title"
+                  [placeholder]="titlePlaceholder"
+                  required
+                  autofocus
+                />
+              </div>
+
+              <!-- Color Selection -->
+              <div class="form-group">
+                <label>Event Color</label>
+                <div class="color-picker-row">
+                  <button
+                    type="button"
+                    *ngFor="let c of colorPresets"
+                    class="color-swatch"
+                    [style.background-color]="c.hex"
+                    [class.selected]="formEvent.color === c.hex"
+                    [title]="c.name"
+                    (click)="formEvent.color = c.hex"
+                  >
+                    <span *ngIf="formEvent.color === c.hex">✓</span>
+                  </button>
+                  <input
+                    type="color"
+                    [(ngModel)]="formEvent.color"
+                    name="customColor"
+                    class="custom-color-input"
+                    title="Pick custom color"
+                  />
+                </div>
+              </div>
+
+              <!-- DAY FORMAT: Date + Start Time & End Time -->
+              <ng-container *ngIf="scheduleMode === 'day'">
+                <div class="form-group">
+                  <label for="dayDate">Day Date</label>
+                  <input
+                    id="dayDate"
+                    type="date"
+                    [(ngModel)]="startDate"
+                    name="dayDate"
+                    required
+                  />
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="startTime">Start Time</label>
+                    <input
+                      id="startTime"
+                      type="time"
+                      [(ngModel)]="startTime"
+                      name="startTime"
+                      required
+                    />
+                  </div>
+                  <div class="form-group">
+                    <label for="endTime">End Time</label>
+                    <input
+                      id="endTime"
+                      type="time"
+                      [(ngModel)]="endTime"
+                      name="endTime"
+                      required
+                    />
+                  </div>
+                </div>
+              </ng-container>
+
+              <!-- WEEK FORMAT: Start/End Date + Optional Start/End Time -->
+              <ng-container *ngIf="scheduleMode === 'week'">
+                <div class="checkbox-row">
+                  <label class="checkbox-label">
+                    <input
+                      type="checkbox"
+                      [(ngModel)]="isAllDay"
+                      name="weekAllDay"
+                    />
+                    <span>All-day week event (no specific hours)</span>
+                  </label>
+                </div>
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="weekStart">Week Start Date</label>
+                    <input
+                      id="weekStart"
+                      type="date"
+                      [(ngModel)]="startDate"
+                      (ngModelChange)="onWeekStartChange()"
+                      name="weekStart"
+                      required
+                    />
+                  </div>
+                  <div class="form-group">
+                    <label for="weekEnd">Week End Date (+7 Days)</label>
+                    <input
+                      id="weekEnd"
+                      type="date"
+                      [(ngModel)]="endDate"
+                      name="weekEnd"
+                      required
+                    />
+                  </div>
+                </div>
+                <div class="form-row" *ngIf="!isAllDay">
+                  <div class="form-group">
+                    <label for="weekStartTime">Start Time</label>
+                    <input
+                      id="weekStartTime"
+                      type="time"
+                      [(ngModel)]="startTime"
+                      name="weekStartTime"
+                      required
+                    />
+                  </div>
+                  <div class="form-group">
+                    <label for="weekEndTime">End Time</label>
+                    <input
+                      id="weekEndTime"
+                      type="time"
+                      [(ngModel)]="endTime"
+                      name="weekEndTime"
+                      required
+                    />
+                  </div>
+                </div>
+              </ng-container>
+
+              <!-- MONTH FORMAT: Single Date or Multi-Day Date Range -->
+              <div class="form-row" *ngIf="scheduleMode === 'month'">
+                <div class="form-group">
+                  <label for="monthStart">Date</label>
+                  <input
+                    id="monthStart"
+                    type="date"
+                    [(ngModel)]="startDate"
+                    name="monthStart"
+                    required
+                  />
+                </div>
+                <div class="form-group">
+                  <label for="monthEnd">End Date (Optional)</label>
+                  <input
+                    id="monthEnd"
+                    type="date"
+                    [(ngModel)]="endDate"
+                    name="monthEnd"
+                  />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="description">Notes / Description</label>
+                <textarea
+                  id="description"
+                  rows="3"
+                  [(ngModel)]="formEvent.description"
+                  name="description"
+                  placeholder="Add agenda, meeting link, or notes..."
+                ></textarea>
+              </div>
+
+              <div class="modal-actions">
+                <button
+                  *ngIf="isEditMode"
+                  type="button"
+                  class="btn btn-danger"
+                  (click)="deleteCurrentEvent()"
+                >
+                  Delete
+                </button>
+                <div class="right-actions">
+                  <button
+                    type="button"
+                    class="btn btn-secondary"
+                    (click)="isEditMode ? (isViewMode = true) : closeModal()"
+                  >
+                    {{ isEditMode ? 'Back' : 'Cancel' }}
+                  </button>
+                  <button type="submit" class="btn btn-primary" [disabled]="!formEvent.title.trim()">
+                    {{ isEditMode ? 'Save Changes' : 'Add Event' }}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </ng-template>
         </div>
       </div>
     </div>
@@ -378,6 +433,84 @@ type ScheduleMode = 'day' | 'week' | 'month';
 
     .btn-danger:hover {
       background: #fecaca;
+    }
+
+    /* Event Details View */
+    .detail-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      min-width: 0;
+    }
+
+    .detail-color-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      flex-shrink: 0;
+      box-shadow: 0 0 0 2px #f1f5f9;
+    }
+
+    .event-details-body {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      margin-bottom: 1.35rem;
+    }
+
+    .detail-badge-row {
+      display: flex;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+
+    .detail-badge {
+      background: #fef9c3;
+      color: #854d0e;
+      border: 1px solid #fde047;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 0.2rem 0.6rem;
+      border-radius: 9999px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .detail-badge.secondary {
+      background: #f1f5f9;
+      color: #475569;
+      border-color: #cbd5e1;
+    }
+
+    .detail-item {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 0.75rem 0.9rem;
+    }
+
+    .detail-label {
+      display: block;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #64748b;
+      margin-bottom: 0.25rem;
+    }
+
+    .detail-value {
+      font-size: 0.93rem;
+      font-weight: 500;
+      color: #0f172a;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .detail-value.empty-notes {
+      color: #94a3b8;
+      font-style: italic;
     }
 
     /* Day / Week / Month Format Switcher */
@@ -507,12 +640,14 @@ type ScheduleMode = 'day' | 'week' | 'month';
       justify-content: space-between;
       align-items: center;
       margin-bottom: 1.15rem;
+      gap: 0.75rem;
     }
 
     .modal-header h2 {
       font-size: 1.15rem;
       font-weight: 700;
       color: #0f172a;
+      word-break: break-word;
     }
 
     .close-btn {
@@ -523,6 +658,7 @@ type ScheduleMode = 'day' | 'week' | 'month';
       cursor: pointer;
       padding: 6px 10px;
       border-radius: 6px;
+      flex-shrink: 0;
     }
 
     .close-btn:hover {
@@ -654,8 +790,10 @@ type ScheduleMode = 'day' | 'week' | 'month';
 export class App implements OnInit {
   private eventService = inject(EventService);
   private platformId = inject(PLATFORM_ID);
+  private cdr = inject(ChangeDetectorRef);
 
   isModalOpen = false;
+  isViewMode = false;
   isEditMode = false;
   selectedEventId: string | null = null;
   currentCalendarMode: ScheduleMode = 'month';
@@ -690,6 +828,41 @@ export class App implements OnInit {
     if (this.scheduleMode === 'week') return 'e.g., Sprint 4 Release Week (09:00 - 17:00)';
     if (this.scheduleMode === 'day') return 'e.g., Client Demo (09:00 - 10:00)';
     return 'e.g., Project Deadline or Holiday';
+  }
+
+  get scheduleModeLabel(): string {
+    if (this.scheduleMode === 'week') return 'Week Schedule';
+    if (this.scheduleMode === 'day') return 'Day Schedule';
+    return 'Month Schedule';
+  }
+
+  get formattedEventWhen(): string {
+    if (!this.startDate) return '';
+    const formatReadableDate = (dateStr: string) => {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      return dt.toLocaleDateString('en-US', {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        timeZone: 'UTC'
+      });
+    };
+
+    const startLabel = formatReadableDate(this.startDate);
+    if (this.scheduleMode === 'day') {
+      return `${startLabel} • ${this.startTime} – ${this.endTime}`;
+    }
+    if (this.scheduleMode === 'week') {
+      const endLabel = this.endDate ? formatReadableDate(this.endDate) : '';
+      const timeSuffix = this.isAllDay ? '' : ` (${this.startTime} – ${this.endTime})`;
+      return endLabel ? `${startLabel} → ${endLabel}${timeSuffix}` : `${startLabel}${timeSuffix}`;
+    }
+    if (this.endDate && this.endDate !== this.startDate) {
+      return `${startLabel} → ${formatReadableDate(this.endDate)}`;
+    }
+    return startLabel;
   }
 
   calendarOptions: CalendarOptions = {
@@ -730,6 +903,7 @@ export class App implements OnInit {
         ...this.calendarOptions,
         events: data
       };
+      this.cdr.detectChanges();
     });
   }
 
@@ -807,9 +981,7 @@ export class App implements OnInit {
     const container = document.createElement('div');
     container.style.display = 'flex';
     container.style.alignItems = 'center';
-    container.style.justifyContent = 'space-between';
     container.style.width = '100%';
-    container.style.gap = '4px';
     container.style.overflow = 'hidden';
 
     const titleSpan = document.createElement('span');
@@ -818,30 +990,7 @@ export class App implements OnInit {
     titleSpan.style.textOverflow = 'ellipsis';
     titleSpan.style.whiteSpace = 'nowrap';
 
-    const deleteBtn = document.createElement('button');
-    deleteBtn.textContent = '×';
-    deleteBtn.title = 'Remove event';
-    deleteBtn.style.background = 'rgba(0, 0, 0, 0.22)';
-    deleteBtn.style.border = 'none';
-    deleteBtn.style.color = '#ffffff';
-    deleteBtn.style.borderRadius = '4px';
-    deleteBtn.style.padding = '0 5px';
-    deleteBtn.style.fontSize = '13px';
-    deleteBtn.style.lineHeight = '16px';
-    deleteBtn.style.cursor = 'pointer';
-    deleteBtn.style.flexShrink = '0';
-
-    deleteBtn.addEventListener('click', (e: MouseEvent) => {
-      e.stopPropagation();
-      if (confirm(`Remove "${arg.event.title}"?`)) {
-        this.eventService.deleteEvent(arg.event.id).subscribe(() => {
-          this.loadEvents();
-        });
-      }
-    });
-
     container.appendChild(titleSpan);
-    container.appendChild(deleteBtn);
     return { domNodes: [container] };
   }
 
@@ -849,6 +998,7 @@ export class App implements OnInit {
     const mode = this.currentCalendarMode;
     const baseDate = this.activeViewDate || this.getTodayStr();
 
+    this.isViewMode = false;
     this.isEditMode = false;
     this.selectedEventId = null;
     this.scheduleMode = mode;
@@ -867,10 +1017,12 @@ export class App implements OnInit {
       color: '#4f46e5'
     };
     this.isModalOpen = true;
+    this.cdr.detectChanges();
   }
 
   handleDateSelect(selectInfo: DateSelectArg): void {
     selectInfo.view.calendar.unselect();
+    this.isViewMode = false;
     this.isEditMode = false;
     this.selectedEventId = null;
 
@@ -922,10 +1074,13 @@ export class App implements OnInit {
       color: '#4f46e5'
     };
     this.isModalOpen = true;
+    this.cdr.detectChanges();
   }
 
   handleEventClick(clickInfo: EventClickArg): void {
+    clickInfo.jsEvent.preventDefault();
     const ev = clickInfo.event;
+    this.isViewMode = true;
     this.isEditMode = true;
     this.selectedEventId = ev.id;
 
@@ -966,6 +1121,11 @@ export class App implements OnInit {
       color: ev.backgroundColor || ev.extendedProps['color'] || '#4f46e5'
     };
     this.isModalOpen = true;
+    this.cdr.detectChanges();
+  }
+
+  switchToEditMode(): void {
+    this.isViewMode = false;
   }
 
   saveEvent(): void {
@@ -1008,11 +1168,13 @@ export class App implements OnInit {
     if (this.isEditMode && this.selectedEventId) {
       this.eventService.updateEvent(this.selectedEventId, payload).subscribe(() => {
         this.closeModal();
+        this.cdr.detectChanges();
         this.loadEvents();
       });
     } else {
       this.eventService.createEvent(payload).subscribe(() => {
         this.closeModal();
+        this.cdr.detectChanges();
         this.loadEvents();
       });
     }
@@ -1023,6 +1185,7 @@ export class App implements OnInit {
     if (confirm(`Remove "${this.formEvent.title}"?`)) {
       this.eventService.deleteEvent(this.selectedEventId).subscribe(() => {
         this.closeModal();
+        this.cdr.detectChanges();
         this.loadEvents();
       });
     }
@@ -1052,5 +1215,6 @@ export class App implements OnInit {
 
   closeModal(): void {
     this.isModalOpen = false;
+    this.isViewMode = false;
   }
 }
