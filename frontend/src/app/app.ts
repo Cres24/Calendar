@@ -5,6 +5,7 @@ import { FullCalendarModule } from '@fullcalendar/angular';
 import {
   CalendarOptions,
   DateSelectArg,
+  DatesSetArg,
   EventClickArg,
   EventDropArg,
   EventContentArg
@@ -14,7 +15,7 @@ import timeGridPlugin from '@fullcalendar/timegrid';
 import interactionPlugin, { EventResizeDoneArg } from '@fullcalendar/interaction';
 import { EventService, CalendarEvent } from './event.service';
 
-type ScheduleMode = 'month' | 'week' | 'day';
+type ScheduleMode = 'day' | 'week' | 'month';
 
 @Component({
   selector: 'app-root',
@@ -28,20 +29,12 @@ type ScheduleMode = 'month' | 'week' | 'day';
           <div class="brand-icon">📅</div>
           <div class="brand-text">
             <h1>Schedule & Events</h1>
-            <p>Create Month, Week, or timed Day events — click any date/hour slot or use the buttons</p>
+            <p>Create Day, Week, or Month events — click any date/hour slot or add an event</p>
           </div>
         </div>
-        <div class="header-actions">
-          <button class="btn btn-primary" (click)="openNewEventModal('month')">
-            + Month
-          </button>
-          <button class="btn btn-primary" (click)="openNewEventModal('week')">
-            + Week
-          </button>
-          <button class="btn btn-primary" (click)="openNewEventModal('day')">
-            + Day (Timed)
-          </button>
-        </div>
+        <button class="btn btn-primary new-event-btn" (click)="openNewEventModal()">
+          + Add Event
+        </button>
       </header>
 
       <!-- Main Calendar Card -->
@@ -49,26 +42,26 @@ type ScheduleMode = 'month' | 'week' | 'day';
         <full-calendar [options]="calendarOptions"></full-calendar>
       </main>
 
-      <!-- Custom Responsive Modal for Month / Week / Day Events -->
+      <!-- Custom Responsive Modal for Day / Week / Month Events -->
       <div class="modal-backdrop" *ngIf="isModalOpen" (click)="closeModal()">
         <div class="modal-box" (click)="$event.stopPropagation()">
           <div class="modal-header">
-            <h2>{{ isEditMode ? 'Edit Event' : 'New Event' }}</h2>
+            <h2>{{ isEditMode ? 'Edit Event' : 'Add Event' }}</h2>
             <button type="button" class="close-btn" (click)="closeModal()" aria-label="Close modal">✕</button>
           </div>
 
           <form (ngSubmit)="saveEvent()" class="modal-form">
-            <!-- View Format Selector: Month / Week / Day -->
+            <!-- View Format Selector: Day / Week / Month -->
             <div class="form-group">
               <label>Schedule Format</label>
               <div class="mode-toggle-row">
                 <button
                   type="button"
                   class="mode-btn"
-                  [class.active]="scheduleMode === 'month'"
-                  (click)="setScheduleMode('month')"
+                  [class.active]="scheduleMode === 'day'"
+                  (click)="setScheduleMode('day')"
                 >
-                  Month (Date)
+                  Day
                 </button>
                 <button
                   type="button"
@@ -76,15 +69,15 @@ type ScheduleMode = 'month' | 'week' | 'day';
                   [class.active]="scheduleMode === 'week'"
                   (click)="setScheduleMode('week')"
                 >
-                  Week (7 Days)
+                  Week
                 </button>
                 <button
                   type="button"
                   class="mode-btn"
-                  [class.active]="scheduleMode === 'day'"
-                  (click)="setScheduleMode('day')"
+                  [class.active]="scheduleMode === 'month'"
+                  (click)="setScheduleMode('month')"
                 >
-                  Day (Timed)
+                  Month
                 </button>
               </div>
             </div>
@@ -127,54 +120,6 @@ type ScheduleMode = 'month' | 'week' | 'day';
               </div>
             </div>
 
-            <!-- MONTH FORMAT: Single Date or Multi-Day Date Range -->
-            <div class="form-row" *ngIf="scheduleMode === 'month'">
-              <div class="form-group">
-                <label for="monthStart">Date</label>
-                <input
-                  id="monthStart"
-                  type="date"
-                  [(ngModel)]="startDate"
-                  name="monthStart"
-                  required
-                />
-              </div>
-              <div class="form-group">
-                <label for="monthEnd">End Date (Optional)</label>
-                <input
-                  id="monthEnd"
-                  type="date"
-                  [(ngModel)]="endDate"
-                  name="monthEnd"
-                />
-              </div>
-            </div>
-
-            <!-- WEEK FORMAT: Start Date + Auto 7-Day End Date -->
-            <div class="form-row" *ngIf="scheduleMode === 'week'">
-              <div class="form-group">
-                <label for="weekStart">Week Start Date</label>
-                <input
-                  id="weekStart"
-                  type="date"
-                  [(ngModel)]="startDate"
-                  (ngModelChange)="onWeekStartChange()"
-                  name="weekStart"
-                  required
-                />
-              </div>
-              <div class="form-group">
-                <label for="weekEnd">Week End Date (+7 Days)</label>
-                <input
-                  id="weekEnd"
-                  type="date"
-                  [(ngModel)]="endDate"
-                  name="weekEnd"
-                  required
-                />
-              </div>
-            </div>
-
             <!-- DAY FORMAT: Date + Start Time & End Time -->
             <ng-container *ngIf="scheduleMode === 'day'">
               <div class="form-group">
@@ -210,6 +155,88 @@ type ScheduleMode = 'month' | 'week' | 'day';
                 </div>
               </div>
             </ng-container>
+
+            <!-- WEEK FORMAT: Start/End Date + Optional Start/End Time -->
+            <ng-container *ngIf="scheduleMode === 'week'">
+              <div class="checkbox-row">
+                <label class="checkbox-label">
+                  <input
+                    type="checkbox"
+                    [(ngModel)]="isAllDay"
+                    name="weekAllDay"
+                  />
+                  <span>All-day week event (no specific hours)</span>
+                </label>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="weekStart">Week Start Date</label>
+                  <input
+                    id="weekStart"
+                    type="date"
+                    [(ngModel)]="startDate"
+                    (ngModelChange)="onWeekStartChange()"
+                    name="weekStart"
+                    required
+                  />
+                </div>
+                <div class="form-group">
+                  <label for="weekEnd">Week End Date (+7 Days)</label>
+                  <input
+                    id="weekEnd"
+                    type="date"
+                    [(ngModel)]="endDate"
+                    name="weekEnd"
+                    required
+                  />
+                </div>
+              </div>
+              <div class="form-row" *ngIf="!isAllDay">
+                <div class="form-group">
+                  <label for="weekStartTime">Start Time</label>
+                  <input
+                    id="weekStartTime"
+                    type="time"
+                    [(ngModel)]="startTime"
+                    name="weekStartTime"
+                    required
+                  />
+                </div>
+                <div class="form-group">
+                  <label for="weekEndTime">End Time</label>
+                  <input
+                    id="weekEndTime"
+                    type="time"
+                    [(ngModel)]="endTime"
+                    name="weekEndTime"
+                    required
+                  />
+                </div>
+              </div>
+            </ng-container>
+
+            <!-- MONTH FORMAT: Single Date or Multi-Day Date Range -->
+            <div class="form-row" *ngIf="scheduleMode === 'month'">
+              <div class="form-group">
+                <label for="monthStart">Date</label>
+                <input
+                  id="monthStart"
+                  type="date"
+                  [(ngModel)]="startDate"
+                  name="monthStart"
+                  required
+                />
+              </div>
+              <div class="form-group">
+                <label for="monthEnd">End Date (Optional)</label>
+                <input
+                  id="monthEnd"
+                  type="date"
+                  [(ngModel)]="endDate"
+                  name="monthEnd"
+                />
+              </div>
+            </div>
 
             <div class="form-group">
               <label for="description">Notes / Description</label>
@@ -296,12 +323,6 @@ type ScheduleMode = 'month' | 'week' | 'day';
       margin-top: 2px;
     }
 
-    .header-actions {
-      display: flex;
-      gap: 0.55rem;
-      flex-wrap: wrap;
-    }
-
     .calendar-card {
       background: #334155;
       border-radius: 16px;
@@ -313,10 +334,10 @@ type ScheduleMode = 'month' | 'week' | 'day';
 
     /* Gold Buttons */
     .btn {
-      padding: 0.6rem 1rem;
+      padding: 0.6rem 1.15rem;
       border-radius: 9px;
       font-weight: 600;
-      font-size: 0.85rem;
+      font-size: 0.875rem;
       cursor: pointer;
       border: 1px solid transparent;
       transition: all 0.15s ease;
@@ -359,7 +380,7 @@ type ScheduleMode = 'month' | 'week' | 'day';
       background: #fecaca;
     }
 
-    /* Month / Week / Day Format Switcher */
+    /* Day / Week / Month Format Switcher */
     .mode-toggle-row {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -373,7 +394,7 @@ type ScheduleMode = 'month' | 'week' | 'day';
       background: #f8fafc;
       color: #334155;
       font-weight: 600;
-      font-size: 0.8rem;
+      font-size: 0.85rem;
       cursor: pointer;
       transition: all 0.15s ease;
       text-align: center;
@@ -384,6 +405,28 @@ type ScheduleMode = 'month' | 'week' | 'day';
       border-color: #b45309;
       color: #0f172a;
       box-shadow: 0 1px 4px rgba(180, 83, 9, 0.25);
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: #334155;
+      cursor: pointer;
+    }
+
+    .checkbox-label input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: #d4af37;
+      cursor: pointer;
     }
 
     /* Color Swatches */
@@ -554,15 +597,10 @@ type ScheduleMode = 'month' | 'week' | 'day';
         align-items: stretch;
       }
 
-      .header-actions {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-      }
-
-      .header-actions .btn {
+      .new-event-btn {
         width: 100%;
-        padding: 0.7rem 0.4rem;
-        font-size: 0.82rem;
+        padding: 0.75rem 1rem;
+        font-size: 0.95rem;
       }
 
       .brand-text p {
@@ -620,7 +658,10 @@ export class App implements OnInit {
   isModalOpen = false;
   isEditMode = false;
   selectedEventId: string | null = null;
+  currentCalendarMode: ScheduleMode = 'month';
+  activeViewDate = '';
   scheduleMode: ScheduleMode = 'month';
+  isAllDay = true;
 
   startDate = '';
   endDate = '';
@@ -646,7 +687,7 @@ export class App implements OnInit {
   };
 
   get titlePlaceholder(): string {
-    if (this.scheduleMode === 'week') return 'e.g., Sprint 4 Release Week';
+    if (this.scheduleMode === 'week') return 'e.g., Sprint 4 Release Week (09:00 - 17:00)';
     if (this.scheduleMode === 'day') return 'e.g., Client Demo (09:00 - 10:00)';
     return 'e.g., Project Deadline or Holiday';
   }
@@ -669,6 +710,7 @@ export class App implements OnInit {
     eventLongPressDelay: 250,
     dayMaxEvents: true,
     events: [],
+    datesSet: (info: DatesSetArg) => this.handleDatesSet(info),
     select: (info: DateSelectArg) => this.handleDateSelect(info),
     eventClick: (info: EventClickArg) => this.handleEventClick(info),
     eventDrop: (info: EventDropArg) => this.handleEventDrop(info),
@@ -699,6 +741,13 @@ export class App implements OnInit {
     return `${y}-${m}-${d}`;
   }
 
+  private formatDateLocal(date: Date): string {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
   private addDays(dateStr: string, days: number): string {
     const baseDate = dateStr.split('T')[0];
     const [y, m, d] = baseDate.split('-').map(Number);
@@ -711,18 +760,40 @@ export class App implements OnInit {
     return isoStr.split('T')[1].slice(0, 5);
   }
 
+  handleDatesSet(info: DatesSetArg): void {
+    if (info.view.type === 'timeGridDay') {
+      this.currentCalendarMode = 'day';
+      this.activeViewDate = this.formatDateLocal(info.view.currentStart);
+    } else if (info.view.type === 'timeGridWeek') {
+      this.currentCalendarMode = 'week';
+      this.activeViewDate = this.formatDateLocal(info.view.currentStart);
+    } else {
+      this.currentCalendarMode = 'month';
+      const today = this.getTodayStr();
+      const viewStart = this.formatDateLocal(info.view.currentStart);
+      const viewEnd = this.formatDateLocal(info.view.currentEnd);
+      this.activeViewDate = today >= viewStart && today < viewEnd ? today : viewStart;
+    }
+  }
+
   setScheduleMode(mode: ScheduleMode): void {
     this.scheduleMode = mode;
     if (!this.startDate) {
-      this.startDate = this.getTodayStr();
+      this.startDate = this.activeViewDate || this.getTodayStr();
     }
-    if (mode === 'week') {
-      this.endDate = this.addDays(this.startDate, 7);
-    } else if (mode === 'month') {
+    if (mode === 'day') {
+      this.isAllDay = false;
       this.endDate = '';
-    } else if (mode === 'day') {
       if (!this.startTime) this.startTime = '09:00';
       if (!this.endTime) this.endTime = '10:00';
+    } else if (mode === 'week') {
+      this.isAllDay = false;
+      this.endDate = this.addDays(this.startDate, 7);
+      if (!this.startTime) this.startTime = '09:00';
+      if (!this.endTime) this.endTime = '17:00';
+    } else {
+      this.isAllDay = true;
+      this.endDate = '';
     }
   }
 
@@ -774,20 +845,24 @@ export class App implements OnInit {
     return { domNodes: [container] };
   }
 
-  openNewEventModal(mode: ScheduleMode = 'month'): void {
-    const today = this.getTodayStr();
+  openNewEventModal(): void {
+    const mode = this.currentCalendarMode;
+    const baseDate = this.activeViewDate || this.getTodayStr();
+
     this.isEditMode = false;
     this.selectedEventId = null;
     this.scheduleMode = mode;
-    this.startDate = today;
-    this.endDate = mode === 'week' ? this.addDays(today, 7) : '';
+    this.startDate = baseDate;
+    this.endDate = mode === 'week' ? this.addDays(baseDate, 7) : '';
     this.startTime = '09:00';
-    this.endTime = '10:00';
+    this.endTime = mode === 'week' ? '17:00' : '10:00';
+    this.isAllDay = mode === 'month';
+
     this.formEvent = {
       title: '',
-      start: today,
+      start: baseDate,
       end: this.endDate,
-      allDay: mode !== 'day',
+      allDay: this.isAllDay,
       description: '',
       color: '#4f46e5'
     };
@@ -801,35 +876,48 @@ export class App implements OnInit {
 
     const sDate = selectInfo.startStr.split('T')[0];
     const eDate = selectInfo.endStr.split('T')[0];
+    const diffDays = Math.round(
+      (new Date(eDate).getTime() - new Date(sDate).getTime()) / (1000 * 60 * 60 * 24)
+    );
 
     if (!selectInfo.allDay) {
-      this.scheduleMode = 'day';
-      this.startDate = sDate;
-      this.endDate = '';
+      this.isAllDay = false;
       this.startTime = this.extractTime(selectInfo.startStr, '09:00');
       this.endTime = this.extractTime(selectInfo.endStr, '10:00');
+      if (diffDays >= 2) {
+        this.scheduleMode = 'week';
+        this.startDate = sDate;
+        this.endDate = eDate;
+      } else {
+        this.scheduleMode = 'day';
+        this.startDate = sDate;
+        this.endDate = '';
+      }
     } else {
-      const diffDays = Math.round(
-        (new Date(eDate).getTime() - new Date(sDate).getTime()) / (1000 * 60 * 60 * 24)
-      );
+      this.isAllDay = true;
       if (diffDays >= 7) {
         this.scheduleMode = 'week';
         this.startDate = sDate;
         this.endDate = eDate;
       } else {
-        this.scheduleMode = 'month';
+        this.scheduleMode = this.currentCalendarMode === 'month' ? 'month' : this.currentCalendarMode;
         this.startDate = sDate;
-        this.endDate = diffDays > 1 ? eDate : '';
+        this.endDate = this.scheduleMode === 'week'
+          ? this.addDays(sDate, 7)
+          : (diffDays > 1 ? eDate : '');
+        if (this.scheduleMode !== 'month') {
+          this.isAllDay = false;
+        }
       }
       this.startTime = '09:00';
-      this.endTime = '10:00';
+      this.endTime = this.scheduleMode === 'week' ? '17:00' : '10:00';
     }
 
     this.formEvent = {
       title: '',
       start: selectInfo.startStr,
       end: selectInfo.endStr,
-      allDay: selectInfo.allDay,
+      allDay: this.isAllDay,
       description: '',
       color: '#4f46e5'
     };
@@ -843,22 +931,30 @@ export class App implements OnInit {
 
     const sDate = ev.startStr.split('T')[0];
     const eDate = ev.endStr ? ev.endStr.split('T')[0] : '';
+    const diffDays = eDate
+      ? Math.round((new Date(eDate).getTime() - new Date(sDate).getTime()) / (1000 * 60 * 60 * 24))
+      : 1;
+
+    this.isAllDay = ev.allDay;
 
     if (!ev.allDay) {
-      this.scheduleMode = 'day';
-      this.startDate = sDate;
-      this.endDate = '';
       this.startTime = this.extractTime(ev.startStr, '09:00');
       this.endTime = ev.endStr ? this.extractTime(ev.endStr, '10:00') : '10:00';
+      if (diffDays >= 2) {
+        this.scheduleMode = 'week';
+        this.startDate = sDate;
+        this.endDate = eDate;
+      } else {
+        this.scheduleMode = 'day';
+        this.startDate = sDate;
+        this.endDate = '';
+      }
     } else {
-      const diffDays = eDate
-        ? Math.round((new Date(eDate).getTime() - new Date(sDate).getTime()) / (1000 * 60 * 60 * 24))
-        : 1;
       this.scheduleMode = diffDays >= 7 ? 'week' : 'month';
       this.startDate = sDate;
       this.endDate = eDate;
       this.startTime = '09:00';
-      this.endTime = '10:00';
+      this.endTime = '17:00';
     }
 
     this.formEvent = {
@@ -877,25 +973,34 @@ export class App implements OnInit {
 
     let startPayload = this.startDate;
     let endPayload: string | undefined = this.endDate || undefined;
-    let isAllDay = true;
+    let finalAllDay = true;
 
     if (this.scheduleMode === 'day') {
-      isAllDay = false;
+      finalAllDay = false;
       const sTime = this.startTime || '09:00';
       const eTime = this.endTime || '10:00';
       startPayload = `${this.startDate}T${sTime}:00`;
       endPayload = `${this.startDate}T${eTime}:00`;
     } else if (this.scheduleMode === 'week') {
-      isAllDay = true;
-      startPayload = this.startDate;
-      endPayload = this.endDate || this.addDays(this.startDate, 7);
+      const targetEndDate = this.endDate || this.addDays(this.startDate, 7);
+      if (this.isAllDay) {
+        finalAllDay = true;
+        startPayload = this.startDate;
+        endPayload = targetEndDate;
+      } else {
+        finalAllDay = false;
+        const sTime = this.startTime || '09:00';
+        const eTime = this.endTime || '17:00';
+        startPayload = `${this.startDate}T${sTime}:00`;
+        endPayload = `${targetEndDate}T${eTime}:00`;
+      }
     }
 
     const payload: CalendarEvent = {
       title: this.formEvent.title.trim(),
       start: startPayload,
       end: endPayload,
-      allDay: isAllDay,
+      allDay: finalAllDay,
       description: this.formEvent.description || '',
       color: this.formEvent.color || '#4f46e5'
     };
