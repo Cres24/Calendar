@@ -875,6 +875,7 @@ export class App implements OnInit {
     },
     slotMinTime: '06:00:00',
     slotMaxTime: '23:00:00',
+    slotEventOverlap: false,
     nowIndicator: true,
     height: 'auto',
     editable: true,

@@ -140,8 +140,6 @@ body {
   padding: 2px 6px !important;
   font-weight: 500 !important;
   font-size: 0.82rem !important;
-  border: none !important;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.25);
   cursor: pointer;
   transition: transform 0.1s ease, filter 0.15s ease;
 }
@@ -149,6 +147,58 @@ body {
 .fc-event:hover {
   filter: brightness(0.95);
   transform: translateY(-1px);
+}
+
+/* Silver Styling for Week & Day TimeGrid Views */
+.fc .fc-timegrid-slot,
+.fc .fc-timegrid-axis {
+  background-color: rgba(241, 245, 249, 0.55);
+  color: #1e293b;
+}
+
+.fc .fc-timegrid-slot-label-cushion,
+.fc .fc-timegrid-axis-cushion {
+  color: #1e293b;
+  font-weight: 600;
+  font-size: 0.78rem;
+}
+
+.fc .fc-timegrid-now-indicator-line {
+  border-color: #eab308;
+  border-width: 2px;
+}
+
+/* Equal Full-Width Events & Overlap Separation in Week / Day Views */
+.fc-timegrid-event-harness,
+.fc-timegrid-event-harness-inset {
+  left: 2px !important;
+  right: 2px !important;
+  width: calc(100% - 4px) !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+
+.fc-timegrid-event {
+  border: 2px solid #f2fcfc !important;
+  border-radius: 7px !important;
+  box-shadow:
+    0 0 0 1px rgba(15, 23, 42, 0.35),
+    0 4px 10px rgba(15, 23, 42, 0.38) !important;
+  transition: transform 0.12s ease, box-shadow 0.15s ease, z-index 0s;
+}
+
+.fc-timegrid-event:hover {
+  z-index: 20 !important;
+  transform: translateY(-1px);
+  box-shadow:
+    0 0 0 1.5px #eab308,
+    0 6px 14px rgba(15, 23, 42, 0.45) !important;
+}
+
+/* Crisp Border & Shadow Separation in Month Grid Events */
+.fc-daygrid-event {
+  border: 1.5px solid #f2fcfc !important;
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.3) !important;
 }
 
 /* Tablet & Mobile Responsive FullCalendar */
@@ -213,22 +263,4 @@ body {
   .fc-direction-rtl .fc-daygrid-event.fc-event-end {
     margin-left: 1px;
   }
-}
-/* Silver Styling for Week & Day TimeGrid Views */
-.fc .fc-timegrid-slot,
-.fc .fc-timegrid-axis {
-  background-color: rgba(241, 245, 249, 0.55);
-  color: #1e293b;
-}
-
-.fc .fc-timegrid-slot-label-cushion,
-.fc .fc-timegrid-axis-cushion {
-  color: #1e293b;
-  font-weight: 600;
-  font-size: 0.78rem;
-}
-
-.fc .fc-timegrid-now-indicator-line {
-  border-color: #eab308;
-  border-width: 2px;
 }
