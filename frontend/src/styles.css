@@ -24,6 +24,7 @@
   --fc-today-bg-color: #e0e7ff;
   --fc-event-bg-color: #4f46e5;
   --fc-event-border-color: #4f46e5;
+  --fc-event-text-color: #000000;
   --fc-page-bg-color: #e2e8f0;
 }
 
@@ -135,11 +136,20 @@ body {
   margin: 4px;
 }
 
+.fc-event,
+.fc-event-main,
+.fc-event-title,
+.fc-event-time,
+.fc-daygrid-event-dot {
+  color: #000000 !important;
+}
+
 .fc-event {
   border-radius: 6px !important;
   padding: 2px 6px !important;
-  font-weight: 500 !important;
+  font-weight: 600 !important;
   font-size: 0.82rem !important;
+  color: #000000 !important;
   cursor: pointer;
   transition: transform 0.1s ease, filter 0.15s ease;
 }

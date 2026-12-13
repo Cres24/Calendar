@@ -984,9 +984,12 @@ export class App implements OnInit {
     container.style.alignItems = 'center';
     container.style.width = '100%';
     container.style.overflow = 'hidden';
+    container.style.color = '#000000';
 
     const titleSpan = document.createElement('span');
     titleSpan.textContent = arg.timeText ? `${arg.timeText} ${arg.event.title}` : arg.event.title;
+    titleSpan.style.color = '#000000';
+    titleSpan.style.fontWeight = '600';
     titleSpan.style.overflow = 'hidden';
     titleSpan.style.textOverflow = 'ellipsis';
     titleSpan.style.whiteSpace = 'nowrap';
