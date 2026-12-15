@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, PLATFORM_ID, ChangeDetectorRef } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { forkJoin } from 'rxjs';
 import { FullCalendarModule } from '@fullcalendar/angular';
 import {
   CalendarOptions,
@@ -17,6 +18,7 @@ import interactionPlugin, { EventResizeDoneArg } from '@fullcalendar/interaction
 import { EventService, CalendarEvent } from './event.service';
 
 type ScheduleMode = 'day' | 'week' | 'month';
+type RepeatFrequency = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly';
 
 @Component({
   selector: 'app-root',
@@ -300,6 +302,41 @@ type ScheduleMode = 'day' | 'week' | 'month';
                 </div>
               </div>
 
+              <!-- REPETITIVE EVENT OPTIONS (Create Mode) -->
+              <ng-container *ngIf="!isEditMode">
+                <div class="form-row">
+                  <div class="form-group">
+                    <label for="repeatFreq">Repeat</label>
+                    <select
+                      id="repeatFreq"
+                      [(ngModel)]="repeatFrequency"
+                      (ngModelChange)="onRepeatFrequencyChange()"
+                      name="repeatFreq"
+                    >
+                      <option value="none">Does not repeat</option>
+                      <option value="daily">Every Day</option>
+                      <option value="weekly">Every Week</option>
+                      <option value="monthly">Every Month</option>
+                      <option value="yearly">Every Year</option>
+                    </select>
+                  </div>
+                  <div class="form-group" *ngIf="repeatFrequency !== 'none'">
+                    <label for="repeatUntil">Repeat Until</label>
+                    <input
+                      id="repeatUntil"
+                      type="date"
+                      [min]="startDate || minSelectableDate"
+                      [(ngModel)]="repeatUntil"
+                      name="repeatUntil"
+                      required
+                    />
+                  </div>
+                </div>
+                <div class="repeat-preview" *ngIf="repeatFrequency !== 'none' && generatedOccurrenceCount > 0">
+                  🔁 Creates <strong>{{ generatedOccurrenceCount }}</strong> {{ repeatSummaryLabel }}
+                </div>
+              </ng-container>
+
               <!-- Validation Alert if Past Date/Time Selected -->
               <div class="validation-error" *ngIf="validationMessage">
                 ⚠️ {{ validationMessage }}
@@ -336,9 +373,9 @@ type ScheduleMode = 'day' | 'week' | 'month';
                   <button
                     type="submit"
                     class="btn btn-primary"
-                    [disabled]="!formEvent.title.trim() || !!validationMessage"
+                    [disabled]="!formEvent.title.trim() || !!validationMessage || isSaving"
                   >
-                    {{ isEditMode ? 'Save Changes' : 'Add Event' }}
+                    {{ isSaving ? 'Saving...' : (isEditMode ? 'Save Changes' : 'Add Event') }}
                   </button>
                 </div>
               </div>
@@ -544,6 +581,16 @@ type ScheduleMode = 'day' | 'week' | 'month';
       border-radius: 8px;
     }
 
+    .repeat-preview {
+      background: #fefce8;
+      border: 1px solid #fde047;
+      color: #854d0e;
+      font-size: 0.82rem;
+      font-weight: 500;
+      padding: 0.5rem 0.75rem;
+      border-radius: 8px;
+    }
+
     /* Day / Week / Month Format Switcher */
     .mode-toggle-row {
       display: grid;
@@ -724,6 +771,7 @@ type ScheduleMode = 'day' | 'week' | 'month';
     .form-group input[type="text"],
     .form-group input[type="date"],
     .form-group input[type="time"],
+    .form-group select,
     .form-group textarea {
       width: 100%;
       padding: 0.65rem 0.75rem;
@@ -732,10 +780,12 @@ type ScheduleMode = 'day' | 'week' | 'month';
       font-family: inherit;
       font-size: 0.92rem;
       color: #0f172a;
+      background-color: #ffffff;
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
 
     .form-group input:focus,
+    .form-group select:focus,
     .form-group textarea:focus {
       outline: none;
       border-color: #4f46e5;
@@ -783,6 +833,7 @@ type ScheduleMode = 'day' | 'week' | 'month';
       }
 
       .form-group input,
+      .form-group select,
       .form-group textarea {
         font-size: 16px;
       }
@@ -826,11 +877,15 @@ export class App implements OnInit {
   isModalOpen = false;
   isViewMode = false;
   isEditMode = false;
+  isSaving = false;
   selectedEventId: string | null = null;
   currentCalendarMode: ScheduleMode = 'month';
   activeViewDate = '';
   scheduleMode: ScheduleMode = 'month';
   isAllDay = true;
+
+  repeatFrequency: RepeatFrequency = 'none';
+  repeatUntil = '';
 
   startDate = '';
   endDate = '';
@@ -866,6 +921,27 @@ export class App implements OnInit {
     return null;
   }
 
+  get generatedOccurrenceCount(): number {
+    return this.buildRecurringDates().length;
+  }
+
+  get repeatSummaryLabel(): string {
+    const count = this.generatedOccurrenceCount;
+    const noun = count === 1 ? 'occurrence' : 'occurrences';
+    switch (this.repeatFrequency) {
+      case 'daily':
+        return `${noun} (every day)`;
+      case 'weekly':
+        return `${noun} (every week)`;
+      case 'monthly':
+        return `${noun} (every month)`;
+      case 'yearly':
+        return `${noun} (every year)`;
+      default:
+        return noun;
+    }
+  }
+
   get validationMessage(): string | null {
     if (!this.startDate) return null;
     const today = this.getTodayStr();
@@ -876,6 +952,18 @@ export class App implements OnInit {
 
     if (this.endDate && this.endDate < this.startDate) {
       return 'End date cannot be earlier than the start date.';
+    }
+
+    if (!this.isEditMode && this.repeatFrequency !== 'none') {
+      if (!this.repeatUntil) {
+        return 'Please select an end date for the repetition.';
+      }
+      if (this.repeatUntil < this.startDate) {
+        return 'Repeat-until date cannot be earlier than the start date.';
+      }
+      if (this.generatedOccurrenceCount > 100) {
+        return 'Maximum 100 repetitions allowed at once. Choose a closer Repeat Until date.';
+      }
     }
 
     const usesTime =
@@ -1053,6 +1141,59 @@ export class App implements OnInit {
     return dt.toISOString().split('T')[0];
   }
 
+  private addMonthsClamped(dateStr: string, monthsToAdd: number): string {
+    const [y, m, d] = dateStr.split('T')[0].split('-').map(Number);
+    const totalMonths = (y * 12 + (m - 1)) + monthsToAdd;
+    const targetYear = Math.floor(totalMonths / 12);
+    const targetMonth = totalMonths % 12;
+    const daysInTargetMonth = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+    const clampedDay = Math.min(d, daysInTargetMonth);
+    const dt = new Date(Date.UTC(targetYear, targetMonth, clampedDay));
+    return dt.toISOString().split('T')[0];
+  }
+
+  private addYearsClamped(dateStr: string, yearsToAdd: number): string {
+    return this.addMonthsClamped(dateStr, yearsToAdd * 12);
+  }
+
+  private diffDaysBetween(startStr: string, endStr: string): number {
+    const [sy, sm, sd] = startStr.split('T')[0].split('-').map(Number);
+    const [ey, em, ed] = endStr.split('T')[0].split('-').map(Number);
+    const sUtc = Date.UTC(sy, sm - 1, sd);
+    const eUtc = Date.UTC(ey, em - 1, ed);
+    return Math.round((eUtc - sUtc) / (1000 * 60 * 60 * 24));
+  }
+
+  private buildRecurringDates(): string[] {
+    if (!this.startDate) return [];
+    if (this.repeatFrequency === 'none' || !this.repeatUntil || this.repeatUntil < this.startDate) {
+      return [this.startDate];
+    }
+
+    const dates: string[] = [];
+    let step = 0;
+    const maxCap = 105;
+
+    while (step < maxCap) {
+      let current = this.startDate;
+      if (this.repeatFrequency === 'daily') {
+        current = this.addDays(this.startDate, step);
+      } else if (this.repeatFrequency === 'weekly') {
+        current = this.addDays(this.startDate, step * 7);
+      } else if (this.repeatFrequency === 'monthly') {
+        current = this.addMonthsClamped(this.startDate, step);
+      } else if (this.repeatFrequency === 'yearly') {
+        current = this.addYearsClamped(this.startDate, step);
+      }
+
+      if (current > this.repeatUntil) break;
+      dates.push(current);
+      step++;
+    }
+
+    return dates.length > 0 ? dates : [this.startDate];
+  }
+
   private extractTime(isoStr: string, fallback: string): string {
     if (!isoStr || !isoStr.includes('T')) return fallback;
     return isoStr.split('T')[1].slice(0, 5);
@@ -1109,12 +1250,30 @@ export class App implements OnInit {
     }
   }
 
+  onRepeatFrequencyChange(): void {
+    const base = this.startDate || this.getTodayStr();
+    if (this.repeatFrequency === 'daily') {
+      this.repeatUntil = this.addDays(base, 13);
+    } else if (this.repeatFrequency === 'weekly') {
+      this.repeatUntil = this.addDays(base, 7 * 7);
+    } else if (this.repeatFrequency === 'monthly') {
+      this.repeatUntil = this.addMonthsClamped(base, 5);
+    } else if (this.repeatFrequency === 'yearly') {
+      this.repeatUntil = this.addYearsClamped(base, 2);
+    } else {
+      this.repeatUntil = '';
+    }
+  }
+
   onDateInputChange(): void {
     const today = this.getTodayStr();
     if (this.startDate === today && this.startTime < this.getCurrentTimeStr()) {
       const times = this.getDefaultFutureTimes(today, this.scheduleMode === 'week' ? 8 : 1);
       this.startTime = times.start;
       this.endTime = times.end;
+    }
+    if (this.repeatFrequency !== 'none' && (!this.repeatUntil || this.repeatUntil < this.startDate)) {
+      this.onRepeatFrequencyChange();
     }
   }
 
@@ -1153,8 +1312,11 @@ export class App implements OnInit {
 
     this.isViewMode = false;
     this.isEditMode = false;
+    this.isSaving = false;
     this.selectedEventId = null;
     this.scheduleMode = mode;
+    this.repeatFrequency = 'none';
+    this.repeatUntil = '';
     this.startDate = baseDate;
     this.endDate = mode === 'week' ? this.addDays(baseDate, 7) : '';
     this.startTime = defaultTimes.start;
@@ -1183,7 +1345,10 @@ export class App implements OnInit {
 
     this.isViewMode = false;
     this.isEditMode = false;
+    this.isSaving = false;
     this.selectedEventId = null;
+    this.repeatFrequency = 'none';
+    this.repeatUntil = '';
 
     const sDate = selectInfo.startStr.split('T')[0];
     const eDate = selectInfo.endStr.split('T')[0];
@@ -1242,7 +1407,10 @@ export class App implements OnInit {
     const ev = clickInfo.event;
     this.isViewMode = true;
     this.isEditMode = true;
+    this.isSaving = false;
     this.selectedEventId = ev.id;
+    this.repeatFrequency = 'none';
+    this.repeatUntil = '';
 
     const sDate = ev.startStr.split('T')[0];
     const eDate = ev.endStr ? ev.endStr.split('T')[0] : '';
@@ -1288,35 +1456,43 @@ export class App implements OnInit {
     this.isViewMode = false;
   }
 
-  saveEvent(): void {
-    if (!this.formEvent.title.trim() || !this.startDate || this.validationMessage) return;
-
-    let startPayload = this.startDate;
-    let endPayload: string | undefined = this.endDate || undefined;
+  private buildPayloadForStartDate(occurrenceStartDate: string): CalendarEvent {
+    let startPayload = occurrenceStartDate;
+    let endPayload: string | undefined;
     let finalAllDay = true;
 
     if (this.scheduleMode === 'day') {
       finalAllDay = false;
       const sTime = this.startTime || '09:00';
       const eTime = this.endTime || '10:00';
-      startPayload = `${this.startDate}T${sTime}:00`;
-      endPayload = `${this.startDate}T${eTime}:00`;
+      startPayload = `${occurrenceStartDate}T${sTime}:00`;
+      endPayload = `${occurrenceStartDate}T${eTime}:00`;
     } else if (this.scheduleMode === 'week') {
-      const targetEndDate = this.endDate || this.addDays(this.startDate, 7);
+      const spanDays = this.endDate
+        ? Math.max(1, this.diffDaysBetween(this.startDate, this.endDate))
+        : 7;
+      const targetEndDate = this.addDays(occurrenceStartDate, spanDays);
       if (this.isAllDay) {
         finalAllDay = true;
-        startPayload = this.startDate;
+        startPayload = occurrenceStartDate;
         endPayload = targetEndDate;
       } else {
         finalAllDay = false;
         const sTime = this.startTime || '09:00';
         const eTime = this.endTime || '17:00';
-        startPayload = `${this.startDate}T${sTime}:00`;
+        startPayload = `${occurrenceStartDate}T${sTime}:00`;
         endPayload = `${targetEndDate}T${eTime}:00`;
+      }
+    } else {
+      finalAllDay = true;
+      startPayload = occurrenceStartDate;
+      if (this.endDate && this.endDate > this.startDate) {
+        const spanDays = this.diffDaysBetween(this.startDate, this.endDate);
+        endPayload = this.addDays(occurrenceStartDate, spanDays);
       }
     }
 
-    const payload: CalendarEvent = {
+    return {
       title: this.formEvent.title.trim(),
       start: startPayload,
       end: endPayload,
@@ -1324,18 +1500,44 @@ export class App implements OnInit {
       description: this.formEvent.description || '',
       color: this.formEvent.color || '#4f46e5'
     };
+  }
+
+  saveEvent(): void {
+    if (!this.formEvent.title.trim() || !this.startDate || this.validationMessage || this.isSaving) return;
+
+    this.isSaving = true;
 
     if (this.isEditMode && this.selectedEventId) {
-      this.eventService.updateEvent(this.selectedEventId, payload).subscribe(() => {
-        this.closeModal();
-        this.cdr.detectChanges();
-        this.loadEvents();
+      const payload = this.buildPayloadForStartDate(this.startDate);
+      this.eventService.updateEvent(this.selectedEventId, payload).subscribe({
+        next: () => {
+          this.isSaving = false;
+          this.closeModal();
+          this.cdr.detectChanges();
+          this.loadEvents();
+        },
+        error: () => {
+          this.isSaving = false;
+          this.cdr.detectChanges();
+        }
       });
     } else {
-      this.eventService.createEvent(payload).subscribe(() => {
-        this.closeModal();
-        this.cdr.detectChanges();
-        this.loadEvents();
+      const occurrenceDates = this.buildRecurringDates();
+      const requests = occurrenceDates.map((dateStr) =>
+        this.eventService.createEvent(this.buildPayloadForStartDate(dateStr))
+      );
+
+      forkJoin(requests).subscribe({
+        next: () => {
+          this.isSaving = false;
+          this.closeModal();
+          this.cdr.detectChanges();
+          this.loadEvents();
+        },
+        error: () => {
+          this.isSaving = false;
+          this.cdr.detectChanges();
+        }
       });
     }
   }
@@ -1394,5 +1596,6 @@ export class App implements OnInit {
   closeModal(): void {
     this.isModalOpen = false;
     this.isViewMode = false;
+    this.isSaving = false;
   }
 }
