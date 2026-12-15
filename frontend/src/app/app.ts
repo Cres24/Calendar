@@ -5,6 +5,7 @@ import { FullCalendarModule } from '@fullcalendar/angular';
 import {
   CalendarOptions,
   DateSelectArg,
+  DateSpanApi,
   DatesSetArg,
   EventClickArg,
   EventDropArg,
@@ -29,7 +30,7 @@ type ScheduleMode = 'day' | 'week' | 'month';
           <div class="brand-icon">📅</div>
           <div class="brand-text">
             <h1>Schedule & Events</h1>
-            <p>Click any event to view details, or select a date/hour slot to create one</p>
+            <p>Click any event to view details, or select a future date/hour slot to create one</p>
           </div>
         </div>
         <button class="btn btn-primary new-event-btn" (click)="openNewEventModal()">
@@ -177,7 +178,9 @@ type ScheduleMode = 'day' | 'week' | 'month';
                   <input
                     id="dayDate"
                     type="date"
+                    [min]="minSelectableDate"
                     [(ngModel)]="startDate"
+                    (ngModelChange)="onDateInputChange()"
                     name="dayDate"
                     required
                   />
@@ -188,6 +191,7 @@ type ScheduleMode = 'day' | 'week' | 'month';
                     <input
                       id="startTime"
                       type="time"
+                      [min]="minSelectableTime"
                       [(ngModel)]="startTime"
                       name="startTime"
                       required
@@ -198,6 +202,7 @@ type ScheduleMode = 'day' | 'week' | 'month';
                     <input
                       id="endTime"
                       type="time"
+                      [min]="startTime"
                       [(ngModel)]="endTime"
                       name="endTime"
                       required
@@ -224,6 +229,7 @@ type ScheduleMode = 'day' | 'week' | 'month';
                     <input
                       id="weekStart"
                       type="date"
+                      [min]="minSelectableDate"
                       [(ngModel)]="startDate"
                       (ngModelChange)="onWeekStartChange()"
                       name="weekStart"
@@ -235,6 +241,7 @@ type ScheduleMode = 'day' | 'week' | 'month';
                     <input
                       id="weekEnd"
                       type="date"
+                      [min]="startDate || minSelectableDate"
                       [(ngModel)]="endDate"
                       name="weekEnd"
                       required
@@ -247,6 +254,7 @@ type ScheduleMode = 'day' | 'week' | 'month';
                     <input
                       id="weekStartTime"
                       type="time"
+                      [min]="minSelectableTime"
                       [(ngModel)]="startTime"
                       name="weekStartTime"
                       required
@@ -257,6 +265,7 @@ type ScheduleMode = 'day' | 'week' | 'month';
                     <input
                       id="weekEndTime"
                       type="time"
+                      [min]="startTime"
                       [(ngModel)]="endTime"
                       name="weekEndTime"
                       required
@@ -272,7 +281,9 @@ type ScheduleMode = 'day' | 'week' | 'month';
                   <input
                     id="monthStart"
                     type="date"
+                    [min]="minSelectableDate"
                     [(ngModel)]="startDate"
+                    (ngModelChange)="onDateInputChange()"
                     name="monthStart"
                     required
                   />
@@ -282,10 +293,16 @@ type ScheduleMode = 'day' | 'week' | 'month';
                   <input
                     id="monthEnd"
                     type="date"
+                    [min]="startDate || minSelectableDate"
                     [(ngModel)]="endDate"
                     name="monthEnd"
                   />
                 </div>
+              </div>
+
+              <!-- Validation Alert if Past Date/Time Selected -->
+              <div class="validation-error" *ngIf="validationMessage">
+                ⚠️ {{ validationMessage }}
               </div>
 
               <div class="form-group">
@@ -316,7 +333,11 @@ type ScheduleMode = 'day' | 'week' | 'month';
                   >
                     {{ isEditMode ? 'Back' : 'Cancel' }}
                   </button>
-                  <button type="submit" class="btn btn-primary" [disabled]="!formEvent.title.trim()">
+                  <button
+                    type="submit"
+                    class="btn btn-primary"
+                    [disabled]="!formEvent.title.trim() || !!validationMessage"
+                  >
                     {{ isEditMode ? 'Save Changes' : 'Add Event' }}
                   </button>
                 </div>
@@ -511,6 +532,16 @@ type ScheduleMode = 'day' | 'week' | 'month';
     .detail-value.empty-notes {
       color: #94a3b8;
       font-style: italic;
+    }
+
+    .validation-error {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #b91c1c;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 0.55rem 0.75rem;
+      border-radius: 8px;
     }
 
     /* Day / Week / Month Format Switcher */
@@ -824,6 +855,49 @@ export class App implements OnInit {
     color: '#4f46e5'
   };
 
+  get minSelectableDate(): string {
+    return this.getTodayStr();
+  }
+
+  get minSelectableTime(): string | null {
+    if (this.startDate === this.getTodayStr()) {
+      return this.getCurrentTimeStr();
+    }
+    return null;
+  }
+
+  get validationMessage(): string | null {
+    if (!this.startDate) return null;
+    const today = this.getTodayStr();
+
+    if (this.startDate < today) {
+      return 'Events cannot be scheduled on past dates.';
+    }
+
+    if (this.endDate && this.endDate < this.startDate) {
+      return 'End date cannot be earlier than the start date.';
+    }
+
+    const usesTime =
+      this.scheduleMode === 'day' || (this.scheduleMode === 'week' && !this.isAllDay);
+
+    if (usesTime) {
+      const nowTime = this.getCurrentTimeStr();
+      if (this.startDate === today && this.startTime < nowTime) {
+        return `Start time cannot be earlier than the current time (${nowTime}).`;
+      }
+      if (
+        (!this.endDate || this.endDate === this.startDate) &&
+        this.endTime &&
+        this.endTime <= this.startTime
+      ) {
+        return 'End time must be after the start time.';
+      }
+    }
+
+    return null;
+  }
+
   get titlePlaceholder(): string {
     if (this.scheduleMode === 'week') return 'e.g., Sprint 4 Release Week (09:00 - 17:00)';
     if (this.scheduleMode === 'day') return 'e.g., Client Demo (09:00 - 10:00)';
@@ -884,6 +958,8 @@ export class App implements OnInit {
     eventLongPressDelay: 250,
     dayMaxEvents: true,
     events: [],
+    selectAllow: (span: DateSpanApi) => this.isSpanInFutureOrPresent(span),
+    eventAllow: (dropInfo: DateSpanApi) => this.isSpanInFutureOrPresent(dropInfo),
     datesSet: (info: DatesSetArg) => this.handleDatesSet(info),
     select: (info: DateSelectArg) => this.handleDateSelect(info),
     eventClick: (info: EventClickArg) => this.handleEventClick(info),
@@ -916,6 +992,53 @@ export class App implements OnInit {
     return `${y}-${m}-${d}`;
   }
 
+  private getCurrentTimeStr(): string {
+    const now = new Date();
+    const h = String(now.getHours()).padStart(2, '0');
+    const min = String(now.getMinutes()).padStart(2, '0');
+    return `${h}:${min}`;
+  }
+
+  private getDefaultFutureTimes(targetDate: string, durationHours = 1): { start: string; end: string } {
+    const today = this.getTodayStr();
+    if (targetDate > today) {
+      return {
+        start: '09:00',
+        end: durationHours > 1 ? '17:00' : '10:00'
+      };
+    }
+
+    const now = new Date();
+    let startHour = now.getHours();
+    let startMin = now.getMinutes() < 30 ? 30 : 0;
+    if (startMin === 0) {
+      startHour += 1;
+    }
+
+    if (startHour >= 23) {
+      startHour = 23;
+      startMin = 0;
+    }
+
+    const endHour = Math.min(23, startHour + durationHours);
+    const endMin = endHour === 23 && startHour === 23 ? 59 : startMin;
+
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return {
+      start: `${pad(startHour)}:${pad(startMin)}`,
+      end: `${pad(endHour)}:${pad(endMin)}`
+    };
+  }
+
+  private isSpanInFutureOrPresent(span: DateSpanApi): boolean {
+    const now = new Date();
+    if (span.allDay) {
+      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      return span.start >= startOfToday;
+    }
+    return span.start >= now;
+  }
+
   private formatDateLocal(date: Date): string {
     const y = date.getFullYear();
     const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -936,45 +1059,69 @@ export class App implements OnInit {
   }
 
   handleDatesSet(info: DatesSetArg): void {
+    const today = this.getTodayStr();
     if (info.view.type === 'timeGridDay') {
       this.currentCalendarMode = 'day';
-      this.activeViewDate = this.formatDateLocal(info.view.currentStart);
+      const viewStart = this.formatDateLocal(info.view.currentStart);
+      this.activeViewDate = viewStart < today ? today : viewStart;
     } else if (info.view.type === 'timeGridWeek') {
       this.currentCalendarMode = 'week';
-      this.activeViewDate = this.formatDateLocal(info.view.currentStart);
+      const viewStart = this.formatDateLocal(info.view.currentStart);
+      this.activeViewDate = viewStart < today ? today : viewStart;
     } else {
       this.currentCalendarMode = 'month';
-      const today = this.getTodayStr();
       const viewStart = this.formatDateLocal(info.view.currentStart);
       const viewEnd = this.formatDateLocal(info.view.currentEnd);
-      this.activeViewDate = today >= viewStart && today < viewEnd ? today : viewStart;
+      if (today >= viewStart && today < viewEnd) {
+        this.activeViewDate = today;
+      } else {
+        this.activeViewDate = viewStart < today ? today : viewStart;
+      }
     }
   }
 
   setScheduleMode(mode: ScheduleMode): void {
     this.scheduleMode = mode;
-    if (!this.startDate) {
-      this.startDate = this.activeViewDate || this.getTodayStr();
+    const today = this.getTodayStr();
+    if (!this.startDate || this.startDate < today) {
+      this.startDate = this.activeViewDate && this.activeViewDate >= today ? this.activeViewDate : today;
     }
+
     if (mode === 'day') {
       this.isAllDay = false;
       this.endDate = '';
-      if (!this.startTime) this.startTime = '09:00';
-      if (!this.endTime) this.endTime = '10:00';
+      const times = this.getDefaultFutureTimes(this.startDate, 1);
+      if (!this.startTime || (this.startDate === today && this.startTime < this.getCurrentTimeStr())) {
+        this.startTime = times.start;
+        this.endTime = times.end;
+      }
     } else if (mode === 'week') {
       this.isAllDay = false;
       this.endDate = this.addDays(this.startDate, 7);
-      if (!this.startTime) this.startTime = '09:00';
-      if (!this.endTime) this.endTime = '17:00';
+      const times = this.getDefaultFutureTimes(this.startDate, 8);
+      if (!this.startTime || (this.startDate === today && this.startTime < this.getCurrentTimeStr())) {
+        this.startTime = times.start;
+        this.endTime = times.end;
+      }
     } else {
       this.isAllDay = true;
       this.endDate = '';
     }
   }
 
+  onDateInputChange(): void {
+    const today = this.getTodayStr();
+    if (this.startDate === today && this.startTime < this.getCurrentTimeStr()) {
+      const times = this.getDefaultFutureTimes(today, this.scheduleMode === 'week' ? 8 : 1);
+      this.startTime = times.start;
+      this.endTime = times.end;
+    }
+  }
+
   onWeekStartChange(): void {
     if (this.scheduleMode === 'week' && this.startDate) {
       this.endDate = this.addDays(this.startDate, 7);
+      this.onDateInputChange();
     }
   }
 
@@ -1000,7 +1147,9 @@ export class App implements OnInit {
 
   openNewEventModal(): void {
     const mode = this.currentCalendarMode;
-    const baseDate = this.activeViewDate || this.getTodayStr();
+    const today = this.getTodayStr();
+    const baseDate = this.activeViewDate && this.activeViewDate >= today ? this.activeViewDate : today;
+    const defaultTimes = this.getDefaultFutureTimes(baseDate, mode === 'week' ? 8 : 1);
 
     this.isViewMode = false;
     this.isEditMode = false;
@@ -1008,8 +1157,8 @@ export class App implements OnInit {
     this.scheduleMode = mode;
     this.startDate = baseDate;
     this.endDate = mode === 'week' ? this.addDays(baseDate, 7) : '';
-    this.startTime = '09:00';
-    this.endTime = mode === 'week' ? '17:00' : '10:00';
+    this.startTime = defaultTimes.start;
+    this.endTime = defaultTimes.end;
     this.isAllDay = mode === 'month';
 
     this.formEvent = {
@@ -1026,6 +1175,12 @@ export class App implements OnInit {
 
   handleDateSelect(selectInfo: DateSelectArg): void {
     selectInfo.view.calendar.unselect();
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if ((selectInfo.allDay && selectInfo.start < startOfToday) || (!selectInfo.allDay && selectInfo.start < now)) {
+      return;
+    }
+
     this.isViewMode = false;
     this.isEditMode = false;
     this.selectedEventId = null;
@@ -1065,8 +1220,9 @@ export class App implements OnInit {
           this.isAllDay = false;
         }
       }
-      this.startTime = '09:00';
-      this.endTime = this.scheduleMode === 'week' ? '17:00' : '10:00';
+      const defaultTimes = this.getDefaultFutureTimes(sDate, this.scheduleMode === 'week' ? 8 : 1);
+      this.startTime = defaultTimes.start;
+      this.endTime = defaultTimes.end;
     }
 
     this.formEvent = {
@@ -1133,7 +1289,7 @@ export class App implements OnInit {
   }
 
   saveEvent(): void {
-    if (!this.formEvent.title.trim() || !this.startDate) return;
+    if (!this.formEvent.title.trim() || !this.startDate || this.validationMessage) return;
 
     let startPayload = this.startDate;
     let endPayload: string | undefined = this.endDate || undefined;
@@ -1196,6 +1352,15 @@ export class App implements OnInit {
   }
 
   handleEventDrop(dropInfo: EventDropArg): void {
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const evStart = dropInfo.event.start;
+
+    if (!evStart || (dropInfo.event.allDay && evStart < startOfToday) || (!dropInfo.event.allDay && evStart < now)) {
+      dropInfo.revert();
+      return;
+    }
+
     const { id, startStr, endStr, allDay } = dropInfo.event;
     this.eventService.updateEvent(id, {
       start: startStr,
@@ -1207,6 +1372,15 @@ export class App implements OnInit {
   }
 
   handleEventResize(resizeInfo: EventResizeDoneArg): void {
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const evStart = resizeInfo.event.start;
+
+    if (!evStart || (resizeInfo.event.allDay && evStart < startOfToday) || (!resizeInfo.event.allDay && evStart < now)) {
+      resizeInfo.revert();
+      return;
+    }
+
     const { id, startStr, endStr, allDay } = resizeInfo.event;
     this.eventService.updateEvent(id, {
       start: startStr,

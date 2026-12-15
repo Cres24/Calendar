@@ -1,21 +1,24 @@
+from datetime import datetime
+from django.utils import timezone
 from rest_framework import serializers
-from .models import CalendarEvent
+from .models import Event
 
-class FlexibleDateTimeField(serializers.DateTimeField):
-    def to_internal_value(self, value):
-        if isinstance(value, str) and len(value) == 10:
-            value = f"{value}T00:00:00Z"
-        return super().to_internal_value(value)
 
-class CalendarEventSerializer(serializers.ModelSerializer):
-    id = serializers.CharField(read_only=True)
-    allDay = serializers.BooleanField(source='all_day', required=False)
-    start = FlexibleDateTimeField()
-    end = FlexibleDateTimeField(required=False, allow_null=True)
-    color = serializers.CharField(required=False, default='#4f46e5')
-    backgroundColor = serializers.CharField(source='color', read_only=True)
-    borderColor = serializers.CharField(source='color', read_only=True)
-
+class EventSerializer(serializers.ModelSerializer):
     class Meta:
-        model = CalendarEvent
-        fields = ['id', 'title', 'start', 'end', 'allDay', 'description', 'color', 'backgroundColor', 'borderColor']
+        model = Event
+        fields = ['id', 'title', 'start', 'end', 'allDay', 'description', 'color']
+
+    def validate_start(self, value):
+        now = timezone.localtime()
+        if 'T' in value:
+            parsed = datetime.fromisoformat(value.replace('Z', '+00:00'))
+            if timezone.is_naive(parsed):
+                parsed = timezone.make_aware(parsed, timezone.get_current_timezone())
+            if parsed < now:
+                raise serializers.ValidationError("Events cannot be scheduled in the past.")
+        else:
+            parsed_date = datetime.strptime(value[:10], "%Y-%m-%d").date()
+            if parsed_date < now.date():
+                raise serializers.ValidationError("Events cannot be scheduled on past dates.")
+        return value
